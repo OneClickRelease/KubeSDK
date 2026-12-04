@@ -1,8 +1,8 @@
 {
   "cluster-token-kubeconfig-kind-dev": {
-    "iv": "f80a3ce9dcd1aa99250fef44",
-    "authTag": "3e2ec1032ac12fd4ba183a7398ee2aaf",
-    "ciphertext": "58811aa45eb7f9314e44a23651c34ae2f5",
-    "updatedAt": "2026-12-04T08:50:19.986Z"
+    "iv": "c3707f494cf89dbdba68d063",
+    "authTag": "92cc4bb5a540d0b9e2c7334e2c728585",
+    "ciphertext": "d40759f24b814ecbb4593f2046dcf08637",
+    "updatedAt": "2026-12-04T08:56:48.840Z"
   }
 }

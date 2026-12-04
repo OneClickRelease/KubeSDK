@@ -17,6 +17,10 @@ import { CreateApplicationView } from './components/layout/CreateApplicationView
 import { DefineKubeInfraView } from './components/layout/DefineKubeInfraView';
 import { KubeView } from './components/kubeview/KubeView';
 import { AIConfigurationView } from './components/settings/AIConfigurationView';
+import { KubeNoCodeStudio } from './components/nocode/KubeNoCodeStudio';
+import { KubeNoCodeApps } from './components/nocode/KubeNoCodeApps';
+import { KubeNoCodeIntake } from './components/nocode/KubeNoCodeIntake';
+import { KubeNoCodeRbac } from './components/nocode/KubeNoCodeRbac';
 
 // Wizard Steps
 import { SourceStep } from './components/wizard/steps/SourceStep';
@@ -58,6 +62,7 @@ export default function App() {
   const [clusterCapacity, setClusterCapacity] = React.useState<{ cpu: number, memory: number } | null>(null);
   const [healthStatus, setHealthStatus] = React.useState<Record<string, any>>({});
   const [wizardError, setWizardError] = React.useState<string | null>(null);
+  const [selectedNoCodeApp, setSelectedNoCodeApp] = React.useState<string>('daily-ledger-etl');
   const [deploymentItems, setDeploymentItems] = React.useState<any[]>([]);
   const [isResetting, setIsResetting] = React.useState(false);
   const [resetLog, setResetLog] = React.useState<{ text: string; ok: boolean }[]>([]);
@@ -82,7 +87,7 @@ export default function App() {
         });
         const data = await response.json();
         setConfig(prev => ({ ...prev, validation: data }));
-        
+
         const newStatus: any = {};
         config.components.forEach(c => {
           if (c.category === 'application' && !c.properties?.image) {
@@ -103,15 +108,15 @@ export default function App() {
   React.useEffect(() => {
     const currentStepId = visibleSteps[currentStep]?.id;
     if (currentStepId !== 'verification') return;
-    
+
     console.log("Starting 5s health-check polling...");
     // Poll immediately when entering the step
     handleHealthCheck();
-    
+
     const interval = setInterval(() => {
       handleHealthCheck();
     }, 5000);
-    
+
     return () => clearInterval(interval);
   }, [currentStep, visibleSteps, config.wizard.connectivity]);
 
@@ -161,7 +166,7 @@ export default function App() {
       setValidationStatus(prev => ({ ...prev, [selectedComponent.id]: { status: 'invalid', message: 'Image is required' } }));
       return;
     }
-    
+
     const timer = setTimeout(async () => {
       setValidationStatus(prev => ({ ...prev, [selectedComponent.id]: { status: 'checking' } }));
       try {
@@ -184,7 +189,7 @@ export default function App() {
   // Enhanced nextStep with API triggers
   const nextStep = async () => {
     const currentStepId = visibleSteps[currentStep].id;
-    
+
     if (currentStepId === 'laptop') {
       await handleFitResources();
     } else if (currentStepId === 'feasibility') {
@@ -294,7 +299,7 @@ export default function App() {
           token: config.wizard.connectivity?.token
         }),
       });
-      
+
       let data;
       const contentType = response.headers.get("content-type");
       if (contentType && contentType.indexOf("application/json") !== -1) {
@@ -305,9 +310,9 @@ export default function App() {
       }
 
       if (!response.ok) throw new Error(data.error || 'Failed to connect');
-      
+
       setConnectionStatus('success');
-      setClusterCapacity(data.capacity); 
+      setClusterCapacity(data.capacity);
     } catch (e: any) {
       console.error("Connection failed:", e.message);
       setConnectionStatus('failed');
@@ -321,12 +326,12 @@ export default function App() {
     setIsDeploying(true);
     setWizardError(null);
     setDeploymentItems(itemsToDeploy.map(item => ({ ...item, status: 'pending' })));
-    
+
     const updatedItems = itemsToDeploy.map(item => ({ ...item, status: 'pending' }));
 
     for (let i = 0; i < updatedItems.length; i++) {
       const item = updatedItems[i];
-      
+
       // Update status to 'applying'
       updatedItems[i].status = 'applying';
       setDeploymentItems([...updatedItems]);
@@ -399,14 +404,14 @@ export default function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ yaml }),
     })
-    .then(res => res.json())
-    .then(data => {
-      if (data.status !== 'error') {
-        handleSnapshotImport(data);
-        setActiveMenu('define');
-        setCurrentStep(visibleSteps.findIndex(s => s.id === 'model'));
-      }
-    });
+      .then(res => res.json())
+      .then(data => {
+        if (data.status !== 'error') {
+          handleSnapshotImport(data);
+          setActiveMenu('define');
+          setCurrentStep(visibleSteps.findIndex(s => s.id === 'model'));
+        }
+      });
   };
 
   const saveToHistory = async () => {
@@ -414,7 +419,7 @@ export default function App() {
       await fetch('/api/history', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           yaml: modelYamlContent,
           name: 'SDK_Simulation'
         }),
@@ -453,8 +458,8 @@ export default function App() {
     }
 
     // Reset registry and local state
-    try { await fetch('/api/registry/reset', { method: 'POST' }); } catch (_) {}
-    
+    try { await fetch('/api/registry/reset', { method: 'POST' }); } catch (_) { }
+
     // Purge in-memory state and localStorage
     resetWizardSession();
 
@@ -505,197 +510,208 @@ export default function App() {
       )}
 
       <div className="flex flex-1 min-h-0">
-        <Sidebar 
-          activeMenu={activeMenu} 
-          setActiveMenu={setActiveMenu} 
-          onResetSession={handleResetSession} 
+        <Sidebar
+          activeMenu={activeMenu}
+          setActiveMenu={setActiveMenu}
+          onResetSession={handleResetSession}
         />
 
-      <main className="flex-1 overflow-y-auto">
-        <div className={cn(
-          "mx-auto p-8 lg:p-12 transition-all duration-300 w-full", 
-          activeMenu === 'define' && ['model', 'mapping', 'review', 'deployment', 'verification'].includes(visibleSteps[currentStep]?.id) ? "max-w-[1800px]" : "max-w-5xl"
-        )}>
-          <AnimatePresence mode="wait">
-            {activeMenu === 'home' && <HomeView onStart={() => setActiveMenu('define')} />}
-            
-            {activeMenu === 'define' && (
-              <motion.div
-                key="wizard"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="space-y-8"
-              >
-                {/* Wizard Header */}
-                <div className="flex items-center justify-between mb-12">
-                  <div className="space-y-1">
-                    <h2 className="text-3xl font-bold text-[#1A1A1A]">{visibleSteps[currentStep].title}</h2>
-                    <p className="text-[#6C757D]">Step {currentStep + 1} of {visibleSteps.length}</p>
+        <main className="flex-1 overflow-y-auto">
+          <div className={cn(
+            "mx-auto p-8 lg:p-12 transition-all duration-300 w-full",
+            activeMenu === 'define' && ['model', 'mapping', 'review', 'deployment', 'verification'].includes(visibleSteps[currentStep]?.id) ? "max-w-[1800px]" : "max-w-5xl"
+          )}>
+            <AnimatePresence mode="wait">
+              {activeMenu === 'home' && <HomeView onStart={() => setActiveMenu('define')} />}
+
+              {activeMenu === 'define' && (
+                <motion.div
+                  key="wizard"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="space-y-8"
+                >
+                  {/* Wizard Header */}
+                  <div className="flex items-center justify-between mb-12">
+                    <div className="space-y-1">
+                      <h2 className="text-3xl font-bold text-[#1A1A1A]">{visibleSteps[currentStep].title}</h2>
+                      <p className="text-[#6C757D]">Step {currentStep + 1} of {visibleSteps.length}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      {visibleSteps.map((_, idx) => (
+                        <div
+                          key={idx}
+                          className={cn(
+                            "h-1.5 rounded-full transition-all duration-300",
+                            idx === currentStep ? "w-8 bg-[#0D6EFD]" :
+                              idx < currentStep ? "w-4 bg-[#198754]" : "w-4 bg-[#DEE2E6]"
+                          )}
+                        />
+                      ))}
+                    </div>
                   </div>
-                  <div className="flex gap-2">
-                    {visibleSteps.map((_, idx) => (
-                      <div 
-                        key={idx}
-                        className={cn(
-                          "h-1.5 rounded-full transition-all duration-300",
-                          idx === currentStep ? "w-8 bg-[#0D6EFD]" : 
-                          idx < currentStep ? "w-4 bg-[#198754]" : "w-4 bg-[#DEE2E6]"
-                        )}
+
+                  {/* Step Content Card */}
+                  <div className="bg-white rounded-2xl border border-[#E9ECEF] p-8 shadow-sm min-h-[400px]">
+                    {visibleSteps[currentStep].id === 'source' && (
+                      <SourceStep
+                        source={config.wizard.source}
+                        onSourceChange={handleSourceChange}
+                        onSnapshotImport={handleSnapshotImport}
                       />
-                    ))}
+                    )}
+                    {visibleSteps[currentStep].id === 'mode' && <ModeStep />}
+                    {visibleSteps[currentStep].id === 'upload' && (
+                      <UploadStep isUploading={isUploading} onUpload={handleUpload} />
+                    )}
+                    {visibleSteps[currentStep].id === 'model' && (
+                      <ModelStep
+                        config={config}
+                        setConfig={setConfig}
+                        selectedNamespace={selectedNamespace}
+                        setSelectedNamespace={setSelectedNamespace}
+                        isModelYamlMode={isModelYamlMode}
+                        setIsModelYamlMode={setIsModelYamlMode}
+                        modelYamlContent={modelYamlContent}
+                        setModelYamlContent={setModelYamlContent}
+                        selectedComponentIndex={selectedComponentIndex}
+                        setSelectedComponentIndex={setSelectedComponentIndex}
+                        namespaces={namespaces}
+                        validationStatus={validationStatus}
+                        onFetchCluster={handleFetchCluster}
+                        onTestConnection={handleTestConnection}
+                        connectionStatus={connectionStatus}
+                        isFetching={isFetching}
+                      />
+                    )}
+                    {visibleSteps[currentStep].id === 'mapping' && (
+                      <MappingStep
+                        config={config}
+                        setConfig={setConfig}
+                        namespaces={namespaces}
+                        generateYamlFromConfig={generateYamlFromConfig}
+                      />
+                    )}
+                    {visibleSteps[currentStep].id === 'review' && (
+                      <ReviewStep
+                        config={config}
+                        setConfig={setConfig}
+                        onTestConnection={handleTestConnection}
+                        isTesting={isTestingConnection}
+                        connectionStatus={connectionStatus}
+                        modelYamlContent={modelYamlContent}
+                        clusterCapacity={clusterCapacity}
+                        error={wizardError}
+                        clearError={() => setWizardError(null)}
+                      />
+                    )}
+
+                    {visibleSteps[currentStep].id === 'deployment' && (
+                      <DeploymentStep
+                        isDeploying={isDeploying}
+                        deploymentStatus={deploymentStatus}
+                        modelYamlContent={modelYamlContent}
+                        onDeploy={handleDeploy}
+                        config={config}
+                        deploymentItems={deploymentItems}
+                      />
+                    )}
+                    {visibleSteps[currentStep].id === 'verification' && (
+                      <VerificationStep
+                        config={config}
+                        healthStatus={healthStatus}
+                        onRerunHealthCheck={handleHealthCheck}
+                        onResetSession={handleResetSession}
+                        error={wizardError}
+                      />
+                    )}
                   </div>
-                </div>
 
-                {/* Step Content Card */}
-                <div className="bg-white rounded-2xl border border-[#E9ECEF] p-8 shadow-sm min-h-[400px]">
-                  {visibleSteps[currentStep].id === 'source' && (
-                    <SourceStep 
-                      source={config.wizard.source} 
-                      onSourceChange={handleSourceChange} 
-                      onSnapshotImport={handleSnapshotImport}
-                    />
-                  )}
-                  {visibleSteps[currentStep].id === 'mode' && <ModeStep />}
-                  {visibleSteps[currentStep].id === 'upload' && (
-                    <UploadStep isUploading={isUploading} onUpload={handleUpload} />
-                  )}
-                  {visibleSteps[currentStep].id === 'model' && (
-                    <ModelStep 
-                      config={config} 
-                      setConfig={setConfig}
-                      selectedNamespace={selectedNamespace}
-                      setSelectedNamespace={setSelectedNamespace}
-                      isModelYamlMode={isModelYamlMode}
-                      setIsModelYamlMode={setIsModelYamlMode}
-                      modelYamlContent={modelYamlContent}
-                      setModelYamlContent={setModelYamlContent}
-                      selectedComponentIndex={selectedComponentIndex}
-                      setSelectedComponentIndex={setSelectedComponentIndex}
-                      namespaces={namespaces}
-                      validationStatus={validationStatus}
-                      onFetchCluster={handleFetchCluster}
-                      onTestConnection={handleTestConnection}
-                      connectionStatus={connectionStatus}
-                      isFetching={isFetching}
-                    />
-                  )}
-                  {visibleSteps[currentStep].id === 'mapping' && (
-                    <MappingStep 
-                      config={config} 
-                      setConfig={setConfig} 
-                      namespaces={namespaces} 
-                      generateYamlFromConfig={generateYamlFromConfig} 
-                    />
-                  )}
-                  {visibleSteps[currentStep].id === 'review' && (
-                  <ReviewStep 
-                    config={config} 
-                    setConfig={setConfig} 
-                    onTestConnection={handleTestConnection}
-                    isTesting={isTestingConnection}
-                    connectionStatus={connectionStatus}
-                    modelYamlContent={modelYamlContent}
-                    clusterCapacity={clusterCapacity}
-                    error={wizardError}
-                    clearError={() => setWizardError(null)}
-                  />
-                )}
-                
-                {visibleSteps[currentStep].id === 'deployment' && (
-                    <DeploymentStep 
-                      isDeploying={isDeploying}
-                      deploymentStatus={deploymentStatus}
-                      modelYamlContent={modelYamlContent}
-                      onDeploy={handleDeploy}
-                      config={config}
-                      deploymentItems={deploymentItems}
-                    />
-                  )}
-                  {visibleSteps[currentStep].id === 'verification' && (
-                    <VerificationStep 
-                      config={config}
-                      healthStatus={healthStatus}
-                      onRerunHealthCheck={handleHealthCheck}
-                      onResetSession={handleResetSession}
-                      error={wizardError}
-                    />
-                  )}
-                </div>
+                  {/* Wizard Navigation Footer */}
+                  <div className="flex items-center justify-between pt-6">
+                    <button
+                      onClick={prevStep}
+                      disabled={currentStep === 0}
+                      className="px-6 py-3 rounded-xl font-bold border-2 border-[#E9ECEF] text-[#6C757D] hover:bg-[#F8F9FA] transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                    >
+                      Back
+                    </button>
+                    <button
+                      onClick={nextStep}
+                      disabled={currentStep === visibleSteps.length - 1}
+                      className="px-8 py-3 bg-[#0D6EFD] text-white rounded-xl font-bold hover:bg-[#0B5ED7] transition-all shadow-lg shadow-[#0D6EFD]/20 disabled:opacity-30 disabled:cursor-not-allowed"
+                    >
+                      Continue
+                    </button>
+                  </div>
+                </motion.div>
+              )}
 
-                {/* Wizard Navigation Footer */}
-                <div className="flex items-center justify-between pt-6">
-                  <button 
-                    onClick={prevStep}
-                    disabled={currentStep === 0}
-                    className="px-6 py-3 rounded-xl font-bold border-2 border-[#E9ECEF] text-[#6C757D] hover:bg-[#F8F9FA] transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-                  >
-                    Back
-                  </button>
-                  <button 
-                    onClick={nextStep}
-                    disabled={currentStep === visibleSteps.length - 1}
-                    className="px-8 py-3 bg-[#0D6EFD] text-white rounded-xl font-bold hover:bg-[#0B5ED7] transition-all shadow-lg shadow-[#0D6EFD]/20 disabled:opacity-30 disabled:cursor-not-allowed"
-                  >
-                    Continue
-                  </button>
-                </div>
-              </motion.div>
-            )}
+              {activeMenu === 'infra' && (
+                <DefineKubeInfraView
+                  onApplyCredentials={(url) => {
+                    setConfig(prev => ({
+                      ...prev,
+                      wizard: {
+                        ...prev.wizard,
+                        connectivity: { ...prev.wizard.connectivity, apiServerUrl: url }
+                      }
+                    }));
+                    setActiveMenu('define');
+                  }}
+                  onNavigateToWizard={() => setActiveMenu('define')}
+                />
+              )}
 
-            {activeMenu === 'infra' && (
-              <DefineKubeInfraView
-                onApplyCredentials={(url) => {
-                  setConfig(prev => ({
-                    ...prev,
-                    wizard: {
-                      ...prev.wizard,
-                      connectivity: { ...prev.wizard.connectivity, apiServerUrl: url }
-                    }
-                  }));
-                  setActiveMenu('define');
-                }}
-                onNavigateToWizard={() => setActiveMenu('define')}
-              />
-            )}
+              {activeMenu === 'create-application' && (
+                <motion.div
+                  key="create-application"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                >
+                  <CreateApplicationView />
+                </motion.div>
+              )}
 
-            {activeMenu === 'create-application' && (
-              <motion.div
-                key="create-application"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-              >
-                <CreateApplicationView />
-              </motion.div>
-            )}
+              {activeMenu === 'settings' && <SettingsView config={config} setConfig={setConfig} />}
+              {activeMenu === 'ai-config' && <AIConfigurationView />}
+              {activeMenu === 'kubeview' && <KubeView />}
+              {activeMenu === 'nocode-studio' && <KubeNoCodeStudio initialAppName={selectedNoCodeApp} />}
+              {activeMenu === 'nocode-apps' && (
+                <KubeNoCodeApps
+                  onOpenStudio={(name) => {
+                    setSelectedNoCodeApp(name);
+                    setActiveMenu('nocode-studio');
+                  }}
+                />
+              )}
+              {activeMenu === 'nocode-intake' && <KubeNoCodeIntake />}
+              {activeMenu === 'nocode-rbac' && <KubeNoCodeRbac />}
 
-            {activeMenu === 'settings' && <SettingsView config={config} setConfig={setConfig} />}
-            {activeMenu === 'ai-config' && <AIConfigurationView />}
-            {activeMenu === 'kubeview' && <KubeView />}
-            
-            {activeMenu === 'history' && <HistoryView onRestore={handleHistoryRestore} />}
-            
-            {activeMenu === 'registry' && <RegistryView />}
-            
-            {activeMenu === 'catalog' && (
-              <motion.div
-                key="catalog"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="space-y-8 pb-20"
-              >
-                <div className="space-y-1">
-                  <h2 className="text-3xl font-bold text-[#1A1A1A]">Capability Catalog</h2>
-                  <p className="text-[#6C757D]">Browse all capability layers and providers loaded dynamically from YAML.</p>
-                </div>
-                <CapabilityLayersBrowser />
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </main>
+              {activeMenu === 'history' && <HistoryView onRestore={handleHistoryRestore} />}
+
+              {activeMenu === 'registry' && <RegistryView />}
+
+              {activeMenu === 'catalog' && (
+                <motion.div
+                  key="catalog"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="space-y-8 pb-20"
+                >
+                  <div className="space-y-1">
+                    <h2 className="text-3xl font-bold text-[#1A1A1A]">Capability Catalog</h2>
+                    <p className="text-[#6C757D]">Browse all capability layers and providers loaded dynamically from YAML.</p>
+                  </div>
+                  <CapabilityLayersBrowser />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </main>
       </div>
 
       <AppFooter onResetSession={handleResetSession} />

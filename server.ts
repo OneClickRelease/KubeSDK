@@ -11,6 +11,7 @@ import configRouter from "./server/routes/config";
 import aiConfigRouter from "./server/routes/aiConfig";
 import kubeviewRouter from "./server/routes/kubeview";
 import cacheRouter from "./server/routes/cache";
+import nocodeRouter from "./server/routes/nocode";
 
 async function startServer() {
   const app = express();
@@ -29,6 +30,7 @@ async function startServer() {
   app.use("/api", aiConfigRouter);
   app.use("/api", kubeviewRouter);
   app.use("/api", cacheRouter);
+  app.use("/api/nocode", nocodeRouter);
 
   // --- Vite Middleware ---
   if (process.env.NODE_ENV !== "production") {

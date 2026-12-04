@@ -1,15 +1,19 @@
 import React from 'react';
-import { 
-  Home, 
-  Settings, 
-  Activity, 
+import {
+  Home,
+  Settings,
+  Activity,
   Zap,
   Library,
   BookOpen,
   AppWindow,
   Server,
   Network,
-  Cpu
+  Cpu,
+  Workflow,
+  FolderKanban,
+  ClipboardList,
+  Shield
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { ActiveMenu } from '../../hooks/useWizard';
@@ -20,17 +24,17 @@ interface SidebarProps {
   onResetSession?: () => void;
 }
 
-const NavButton = ({ 
-  active, 
-  onClick, 
-  icon, 
+const NavButton = ({
+  active,
+  onClick,
+  icon,
   label,
   disabled = false,
   indent = false
-}: { 
-  active?: boolean; 
-  onClick?: () => void; 
-  icon: React.ReactNode; 
+}: {
+  active?: boolean;
+  onClick?: () => void;
+  icon: React.ReactNode;
   label: string;
   disabled?: boolean;
   indent?: boolean;
@@ -67,11 +71,11 @@ export const Sidebar = ({ activeMenu, setActiveMenu }: SidebarProps) => {
             icon={<Home size={18} />}
             label="Home"
           />
-          
+
           <div className="pt-4 pb-2">
             <p className="px-4 text-[11px] font-bold text-[#ADB5BD] uppercase tracking-wider">Platform Engineering</p>
           </div>
-          
+
           <NavButton
             active={activeMenu === 'define'}
             onClick={() => setActiveMenu('define')}
@@ -119,7 +123,7 @@ export const Sidebar = ({ activeMenu, setActiveMenu }: SidebarProps) => {
           <div className="pt-4 pb-2">
             <p className="px-4 text-[11px] font-bold text-[#ADB5BD] uppercase tracking-wider">History</p>
           </div>
-          
+
           <NavButton
             active={activeMenu === 'history'}
             onClick={() => setActiveMenu('history')}
@@ -139,9 +143,44 @@ export const Sidebar = ({ activeMenu, setActiveMenu }: SidebarProps) => {
           />
 
           <div className="pt-4 pb-2">
+            <p className="px-4 text-[11px] font-bold text-[#ADB5BD] uppercase tracking-wider">KubeNoCode</p>
+          </div>
+
+          <NavButton
+            active={activeMenu === 'nocode-studio'}
+            onClick={() => setActiveMenu('nocode-studio')}
+            icon={<Workflow size={18} />}
+            label="NoCode Studio"
+          />
+
+          <NavButton
+            active={activeMenu === 'nocode-apps'}
+            onClick={() => setActiveMenu('nocode-apps')}
+            icon={<FolderKanban size={18} />}
+            label="Workflow Apps"
+            indent
+          />
+
+          <NavButton
+            active={activeMenu === 'nocode-intake'}
+            onClick={() => setActiveMenu('nocode-intake')}
+            icon={<ClipboardList size={18} />}
+            label="Schema Intake"
+            indent
+          />
+
+          <NavButton
+            active={activeMenu === 'nocode-rbac'}
+            onClick={() => setActiveMenu('nocode-rbac')}
+            icon={<Shield size={18} />}
+            label="RBAC &amp; Webhooks"
+            indent
+          />
+
+          <div className="pt-4 pb-2">
             <p className="px-4 text-[11px] font-bold text-[#ADB5BD] uppercase tracking-wider">System</p>
           </div>
-          
+
           <NavButton
             active={activeMenu === 'settings'}
             onClick={() => setActiveMenu('settings')}

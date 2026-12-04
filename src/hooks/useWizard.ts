@@ -3,7 +3,21 @@ import { KubeSDKLocalRun, LocalRunSource, ValidationResult, ResourcePlan } from 
 import { STORAGE_KEY, STEP_KEY, NS_KEY, MENU_KEY, INITIAL_CONFIG } from '../lib/constants';
 import { generateYamlFromConfig } from '../lib/yaml-utils';
 
-export type ActiveMenu = 'home' | 'define' | 'infra' | 'registry' | 'history' | 'settings' | 'catalog' | 'create-application' | 'kubeview' | 'ai-config';
+export type ActiveMenu =
+  | 'home'
+  | 'define'
+  | 'infra'
+  | 'registry'
+  | 'history'
+  | 'settings'
+  | 'catalog'
+  | 'create-application'
+  | 'kubeview'
+  | 'ai-config'
+  | 'nocode-studio'
+  | 'nocode-apps'
+  | 'nocode-intake'
+  | 'nocode-rbac';
 
 export function useWizard() {
   const [activeMenu, setActiveMenu] = useState<ActiveMenu>(() => {
