@@ -1,0 +1,646 @@
+[
+  {
+    "id": "kubernetes",
+    "serviceId": "kubernetes",
+    "namespace": "default",
+    "displayName": "kubernetes",
+    "type": "api-rest",
+    "config": {
+      "host": "kubernetes.default.svc.cluster.local",
+      "port": 443,
+      "database": "myapp_db",
+      "username": "admin",
+      "password": "password_placeholder"
+    },
+    "snippets": {},
+    "createdAt": "2026-08-31T16:29:11.383Z",
+    "sdkSupport": {
+      "java": {
+        "frameworks": [
+          "spring-boot",
+          "micronaut",
+          "quarkus",
+          "jakarta-ee",
+          "wildfly",
+          "helidon",
+          "dropwizard"
+        ],
+        "buildTools": [
+          "maven",
+          "gradle",
+          "ant"
+        ]
+      }
+    },
+    "updatedAt": "2026-04-18T20:05:33.072Z",
+    "comboPayloads": {
+      "java-spring-boot-maven": {
+        "dependencies": "",
+        "envVars": [
+          {
+            "key": "",
+            "value": ""
+          }
+        ],
+        "snippetTemplate": ""
+      }
+    }
+  },
+  {
+    "id": "postgres",
+    "serviceId": "postgres",
+    "namespace": "platform",
+    "displayName": "postgres",
+    "type": "yaml-database-sql-postgresql",
+    "providerName": "PostgreSQL",
+    "providerLayerId": "database",
+    "config": {
+      "host": "postgres.platform.svc.cluster.local",
+      "port": 5432,
+      "database": "myapp_db",
+      "username": "admin",
+      "password": "password_placeholder"
+    },
+    "sdkSupport": {
+      "java": {
+        "frameworks": [
+          "Spring Boot",
+          "Micronaut",
+          "spring-boot"
+        ],
+        "buildTools": [
+          "maven",
+          "gradle"
+        ]
+      },
+      "python": {
+        "frameworks": [
+          "Django ORM",
+          "SQLAlchemy"
+        ],
+        "buildTools": [
+          "pip",
+          "poetry",
+          "setuptools"
+        ]
+      },
+      "dotnet": {
+        "frameworks": [
+          "aspnet-core",
+          "orleans",
+          "dapr-dotnet"
+        ],
+        "buildTools": [
+          "dotnet-cli",
+          "msbuild"
+        ]
+      },
+      "go": {
+        "frameworks": [
+          "gin",
+          "echo",
+          "fiber",
+          "buffalo",
+          "go-kit"
+        ],
+        "buildTools": [
+          "go-build",
+          "go-mod"
+        ]
+      },
+      "nodejs": {
+        "frameworks": [
+          "express",
+          "nestjs",
+          "fastify",
+          "koa",
+          "hapi"
+        ],
+        "buildTools": [
+          "npm",
+          "yarn",
+          "pnpm"
+        ]
+      },
+      "elixir": {
+        "frameworks": [
+          "phoenix"
+        ],
+        "buildTools": [
+          "mix"
+        ]
+      },
+      "kotlin": {
+        "frameworks": [
+          "ktor",
+          "spring-boot-kotlin"
+        ],
+        "buildTools": [
+          "gradle",
+          "maven"
+        ]
+      },
+      "scala": {
+        "frameworks": [
+          "akka",
+          "play"
+        ],
+        "buildTools": [
+          "sbt",
+          "maven"
+        ]
+      },
+      "ruby": {
+        "frameworks": [
+          "rails",
+          "sinatra",
+          "grape"
+        ],
+        "buildTools": [
+          "bundler",
+          "rake"
+        ]
+      },
+      "php": {
+        "frameworks": [
+          "laravel",
+          "symfony",
+          "slim"
+        ],
+        "buildTools": [
+          "composer"
+        ]
+      },
+      "cpp": {
+        "frameworks": [
+          "grpc-cpp",
+          "poco",
+          "restbed"
+        ],
+        "buildTools": [
+          "cmake",
+          "bazel",
+          "make"
+        ]
+      },
+      "rust": {
+        "frameworks": [
+          "actix",
+          "axum",
+          "rocket",
+          "warp"
+        ],
+        "buildTools": [
+          "cargo"
+        ]
+      },
+      "erlang": {
+        "frameworks": [
+          "otp"
+        ],
+        "buildTools": [
+          "rebar3"
+        ]
+      },
+      "dart": {
+        "frameworks": [
+          "shelf",
+          "aqueduct"
+        ],
+        "buildTools": [
+          "pub"
+        ]
+      },
+      "haskell": {
+        "frameworks": [
+          "servant",
+          "yesod"
+        ],
+        "buildTools": [
+          "stack",
+          "cabal"
+        ]
+      },
+      "swift": {
+        "frameworks": [
+          "vapor",
+          "kitura"
+        ],
+        "buildTools": [
+          "swiftpm"
+        ]
+      },
+      "r": {
+        "frameworks": [
+          "plumber"
+        ],
+        "buildTools": [
+          "r-cmd-build"
+        ]
+      },
+      "perl": {
+        "frameworks": [
+          "mojolicious",
+          "dancer"
+        ],
+        "buildTools": [
+          "cpanm"
+        ]
+      }
+    },
+    "comboPayloads": {
+      "java-Spring Boot-maven": {
+        "dependencies": "<dependency>\n    <groupId>org.postgresql</groupId>\n    <artifactId>postgresql</artifactId>\n    <scope>runtime</scope>\n</dependency>\n<dependency>\n    <groupId>org.springframework.boot</groupId>\n    <artifactId>spring-boot-starter-data-jpa</artifactId>\n</dependency>",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Spring Boot application.yaml for PostgreSQL\nspring:\n  datasource:\n    url: jdbc:postgresql://{{host}}:{{port}}/{{database}}\n    username: {{username}}\n    password: {{password}}\n    driver-class-name: org.postgresql.Driver\n  jpa:\n    hibernate:\n      ddl-auto: update\n    properties:\n      hibernate:\n        dialect: org.hibernate.dialect.PostgreSQLDialect"
+      },
+      "python-Django ORM-pip": {
+        "dependencies": "psycopg2-binary>=2.9.0",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Python connection configuration for PostgreSQL\nimport psycopg2\n\nconnection = psycopg2.connect(\n    host=\"{{host}}\",\n    port={{port}},\n    database=\"{{database}}\",\n    user=\"{{username}}\",\n    password=\"{{password}}\"\n)"
+      },
+      "java-Spring Boot-gradle": {
+        "dependencies": "runtimeOnly 'org.postgresql:postgresql'\nimplementation 'org.springframework.boot:spring-boot-starter-data-jpa'",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Spring Boot application.yaml for PostgreSQL\nspring:\n  datasource:\n    url: jdbc:postgresql://{{host}}:{{port}}/{{database}}\n    username: {{username}}\n    password: {{password}}\n    driver-class-name: org.postgresql.Driver\n  jpa:\n    hibernate:\n      ddl-auto: update\n    properties:\n      hibernate:\n        dialect: org.hibernate.dialect.PostgreSQLDialect"
+      },
+      "python-Django ORM-poetry": {
+        "dependencies": "[tool.poetry.dependencies]\npython = \"^3.9\"\npsycopg2-binary = \"^2.9.0\"",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Python connection configuration for PostgreSQL\nimport psycopg2\n\nconnection = psycopg2.connect(\n    host=\"{{host}}\",\n    port={{port}},\n    database=\"{{database}}\",\n    user=\"{{username}}\",\n    password=\"{{password}}\"\n)"
+      },
+      "java-Spring Boot-ant": {
+        "dependencies": "<!-- Ant dependency for PostgreSQL -->\n<ivy:dependency org=\"org.example\" name=\"postgresql-client\" rev=\"1.0.0\"/>",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Spring Boot application.yaml for PostgreSQL\nspring:\n  datasource:\n    url: jdbc:postgresql://{{host}}:{{port}}/{{database}}\n    username: {{username}}\n    password: {{password}}\n    driver-class-name: org.postgresql.Driver\n  jpa:\n    hibernate:\n      ddl-auto: update\n    properties:\n      hibernate:\n        dialect: org.hibernate.dialect.PostgreSQLDialect"
+      },
+      "python-SQLAlchemy-pip": {
+        "dependencies": "psycopg2-binary>=2.9.0",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Python connection configuration for PostgreSQL\nimport psycopg2\n\nconnection = psycopg2.connect(\n    host=\"{{host}}\",\n    port={{port}},\n    database=\"{{database}}\",\n    user=\"{{username}}\",\n    password=\"{{password}}\"\n)"
+      },
+      "python-Django ORM-setuptools": {
+        "dependencies": "psycopg2-binary>=2.9.0",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Python connection configuration for PostgreSQL\nimport psycopg2\n\nconnection = psycopg2.connect(\n    host=\"{{host}}\",\n    port={{port}},\n    database=\"{{database}}\",\n    user=\"{{username}}\",\n    password=\"{{password}}\"\n)"
+      },
+      "java-Micronaut-maven": {
+        "dependencies": "<dependency>\n    <groupId>org.postgresql</groupId>\n    <artifactId>postgresql</artifactId>\n    <scope>runtime</scope>\n</dependency>\n<dependency>\n    <groupId>org.springframework.boot</groupId>\n    <artifactId>spring-boot-starter-data-jpa</artifactId>\n</dependency>",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Spring Boot application.yaml for PostgreSQL\nspring:\n  datasource:\n    url: jdbc:postgresql://{{host}}:{{port}}/{{database}}\n    username: {{username}}\n    password: {{password}}\n    driver-class-name: org.postgresql.Driver\n  jpa:\n    hibernate:\n      ddl-auto: update\n    properties:\n      hibernate:\n        dialect: org.hibernate.dialect.PostgreSQLDialect"
+      },
+      "python-SQLAlchemy-setuptools": {
+        "dependencies": "psycopg2-binary>=2.9.0",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Python connection configuration for PostgreSQL\nimport psycopg2\n\nconnection = psycopg2.connect(\n    host=\"{{host}}\",\n    port={{port}},\n    database=\"{{database}}\",\n    user=\"{{username}}\",\n    password=\"{{password}}\"\n)"
+      },
+      "python-SQLAlchemy-poetry": {
+        "dependencies": "[tool.poetry.dependencies]\npython = \"^3.9\"\npsycopg2-binary = \"^2.9.0\"",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Python connection configuration for PostgreSQL\nimport psycopg2\n\nconnection = psycopg2.connect(\n    host=\"{{host}}\",\n    port={{port}},\n    database=\"{{database}}\",\n    user=\"{{username}}\",\n    password=\"{{password}}\"\n)"
+      },
+      "java-Micronaut-gradle": {
+        "dependencies": "runtimeOnly 'org.postgresql:postgresql'\nimplementation 'org.springframework.boot:spring-boot-starter-data-jpa'",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Spring Boot application.yaml for PostgreSQL\nspring:\n  datasource:\n    url: jdbc:postgresql://{{host}}:{{port}}/{{database}}\n    username: {{username}}\n    password: {{password}}\n    driver-class-name: org.postgresql.Driver\n  jpa:\n    hibernate:\n      ddl-auto: update\n    properties:\n      hibernate:\n        dialect: org.hibernate.dialect.PostgreSQLDialect"
+      },
+      "java-Micronaut-ant": {
+        "dependencies": "<!-- Ant dependency for PostgreSQL -->\n<ivy:dependency org=\"org.example\" name=\"postgresql-client\" rev=\"1.0.0\"/>",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Spring Boot application.yaml for PostgreSQL\nspring:\n  datasource:\n    url: jdbc:postgresql://{{host}}:{{port}}/{{database}}\n    username: {{username}}\n    password: {{password}}\n    driver-class-name: org.postgresql.Driver\n  jpa:\n    hibernate:\n      ddl-auto: update\n    properties:\n      hibernate:\n        dialect: org.hibernate.dialect.PostgreSQLDialect"
+      },
+      "java-spring-boot-maven": {
+        "dependencies": "<dependency>\n    <groupId>org.postgresql</groupId>\n    <artifactId>postgresql</artifactId>\n    <scope>runtime</scope>\n</dependency>\n<dependency>\n    <groupId>org.springframework.boot</groupId>\n    <artifactId>spring-boot-starter-data-jpa</artifactId>\n</dependency>",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Spring Boot application.yaml for PostgreSQL\nspring:\n  datasource:\n    url: jdbc:postgresql://{{host}}:{{port}}/{{database}}\n    username: {{username}}\n    password: {{password}}\n    driver-class-name: org.postgresql.Driver\n  jpa:\n    hibernate:\n      ddl-auto: update\n    properties:\n      hibernate:\n        dialect: org.hibernate.dialect.PostgreSQLDialect"
+      },
+      "java-spring-boot-gradle": {
+        "dependencies": "runtimeOnly 'org.postgresql:postgresql'\nimplementation 'org.springframework.boot:spring-boot-starter-data-jpa'",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Spring Boot application.yaml for PostgreSQL\nspring:\n  datasource:\n    url: jdbc:postgresql://{{host}}:{{port}}/{{database}}\n    username: {{username}}\n    password: {{password}}\n    driver-class-name: org.postgresql.Driver\n  jpa:\n    hibernate:\n      ddl-auto: update\n    properties:\n      hibernate:\n        dialect: org.hibernate.dialect.PostgreSQLDialect"
+      },
+      "java-spring-boot-ant": {
+        "dependencies": "<!-- Ant dependency for PostgreSQL -->\n<ivy:dependency org=\"org.example\" name=\"postgresql-client\" rev=\"1.0.0\"/>",
+        "envVars": [
+          {
+            "key": "DB_HOST",
+            "value": "{{host}}"
+          },
+          {
+            "key": "DB_PORT",
+            "value": "{{port}}"
+          },
+          {
+            "key": "DB_NAME",
+            "value": "{{database}}"
+          },
+          {
+            "key": "DB_USER",
+            "value": "{{username}}"
+          },
+          {
+            "key": "DB_PASS",
+            "value": "{{password}}"
+          }
+        ],
+        "snippetTemplate": "# Spring Boot application.yaml for PostgreSQL\nspring:\n  datasource:\n    url: jdbc:postgresql://{{host}}:{{port}}/{{database}}\n    username: {{username}}\n    password: {{password}}\n    driver-class-name: org.postgresql.Driver\n  jpa:\n    hibernate:\n      ddl-auto: update\n    properties:\n      hibernate:\n        dialect: org.hibernate.dialect.PostgreSQLDialect"
+      }
+    },
+    "createdAt": "2026-08-31T16:29:11.389Z",
+    "updatedAt": "2026-05-24T19:31:25.028Z"
+  }
+]
