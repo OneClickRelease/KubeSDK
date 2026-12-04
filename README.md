@@ -18,3 +18,13 @@ View your app in AI Studio: https://ai.studio/apps/6e4a47b1-5c75-476d-8b19-01af3
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
+
+## License
+
+This project is licensed under the **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)**. See [LICENSE](./LICENSE) for the full license text and [NOTICE](./NOTICE) for copyright and network-interaction details.
+
+## Contributing & Community
+
+- [Contributing Guidelines](./CONTRIBUTING.md)
+- [Code of Conduct](./CODE_OF_CONDUCT.md)
+- [Security Policy](./SECURITY.md)

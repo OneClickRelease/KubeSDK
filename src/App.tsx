@@ -7,6 +7,7 @@ import { generateYamlFromConfig } from './lib/yaml-utils';
 
 // Layout Components
 import { Sidebar } from './components/layout/Sidebar';
+import { AppFooter } from './components/layout/AppFooter';
 import { HomeView } from './components/layout/HomeView';
 import { SettingsView } from './components/layout/SettingsView';
 import { HistoryView } from './components/layout/HistoryView';
@@ -14,6 +15,8 @@ import { RegistryView } from './components/registry/RegistryView';
 import { CapabilityLayersBrowser } from './components/registry/CapabilityLayersBrowser';
 import { CreateApplicationView } from './components/layout/CreateApplicationView';
 import { DefineKubeInfraView } from './components/layout/DefineKubeInfraView';
+import { KubeView } from './components/kubeview/KubeView';
+import { AIConfigurationView } from './components/settings/AIConfigurationView';
 
 // Wizard Steps
 import { SourceStep } from './components/wizard/steps/SourceStep';
@@ -461,7 +464,7 @@ export default function App() {
 
   // Rendering logic
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-[#1A1A1A] font-sans flex">
+    <div className="min-h-screen bg-[#F8F9FA] text-[#1A1A1A] font-sans flex flex-col">
 
       {/* ─── Cluster Reset / Cleanup Overlay ─── */}
       {isResetting && (
@@ -501,11 +504,12 @@ export default function App() {
         </div>
       )}
 
-      <Sidebar 
-        activeMenu={activeMenu} 
-        setActiveMenu={setActiveMenu} 
-        onResetSession={handleResetSession} 
-      />
+      <div className="flex flex-1 min-h-0">
+        <Sidebar 
+          activeMenu={activeMenu} 
+          setActiveMenu={setActiveMenu} 
+          onResetSession={handleResetSession} 
+        />
 
       <main className="flex-1 overflow-y-auto">
         <div className={cn(
@@ -667,6 +671,8 @@ export default function App() {
             )}
 
             {activeMenu === 'settings' && <SettingsView config={config} setConfig={setConfig} />}
+            {activeMenu === 'ai-config' && <AIConfigurationView />}
+            {activeMenu === 'kubeview' && <KubeView />}
             
             {activeMenu === 'history' && <HistoryView onRestore={handleHistoryRestore} />}
             
@@ -690,6 +696,9 @@ export default function App() {
           </AnimatePresence>
         </div>
       </main>
+      </div>
+
+      <AppFooter onResetSession={handleResetSession} />
     </div>
   );
 }

@@ -8,6 +8,9 @@ import exportRouter from "./server/routes/export";
 import historyRouter from "./server/routes/history";
 import registryRouter from "./server/routes/registry";
 import configRouter from "./server/routes/config";
+import aiConfigRouter from "./server/routes/aiConfig";
+import kubeviewRouter from "./server/routes/kubeview";
+import cacheRouter from "./server/routes/cache";
 
 async function startServer() {
   const app = express();
@@ -23,6 +26,9 @@ async function startServer() {
   app.use("/api/history", historyRouter);
   app.use("/api/registry", registryRouter);
   app.use("/api/config", configRouter);
+  app.use("/api", aiConfigRouter);
+  app.use("/api", kubeviewRouter);
+  app.use("/api", cacheRouter);
 
   // --- Vite Middleware ---
   if (process.env.NODE_ENV !== "production") {

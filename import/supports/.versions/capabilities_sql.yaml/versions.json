@@ -1,5 +1,140 @@
 [
   {
+    "version": "v141",
+    "versionNumber": 141,
+    "timestamp": "2026-12-04T08:50:19.725Z",
+    "action": "Deleted provider: VitestTestDB_1796374219684",
+    "author": "User",
+    "filename": "v141_2026-12-04T08-50-19-725Z.yaml",
+    "size": 3613
+  },
+  {
+    "version": "v140",
+    "versionNumber": 140,
+    "timestamp": "2026-12-04T08:50:19.718Z",
+    "action": "Deprecated provider: VitestTestDB_1796374219684 (Testing deprecation flow)",
+    "author": "User",
+    "filename": "v140_2026-12-04T08-50-19-718Z.yaml",
+    "size": 4328
+  },
+  {
+    "version": "v139",
+    "versionNumber": 139,
+    "timestamp": "2026-12-04T08:50:19.710Z",
+    "action": "Version bump for VitestTestDB_1796374219684 (1.0.1 -> 2.0.0)",
+    "author": "User",
+    "filename": "v139_2026-12-04T08-50-19-710Z.yaml",
+    "size": 4307
+  },
+  {
+    "version": "v138",
+    "versionNumber": 138,
+    "timestamp": "2026-12-04T08:50:19.697Z",
+    "action": "Updated provider: VitestTestDB_1796374219684",
+    "author": "User",
+    "filename": "v138_2026-12-04T08-50-19-697Z.yaml",
+    "size": 4113
+  },
+  {
+    "version": "v137",
+    "versionNumber": 137,
+    "timestamp": "2026-12-04T08:50:19.692Z",
+    "action": "Added new provider: VitestTestDB_1796374219684",
+    "author": "User",
+    "filename": "v137_2026-12-04T08-50-19-692Z.yaml",
+    "size": 4069
+  },
+  {
+    "version": "v136",
+    "versionNumber": 136,
+    "timestamp": "2026-12-04T08:47:45.885Z",
+    "action": "Deleted provider: VitestTestDB_1796374065856",
+    "author": "User",
+    "filename": "v136_2026-12-04T08-47-45-885Z.yaml",
+    "size": 3613
+  },
+  {
+    "version": "v135",
+    "versionNumber": 135,
+    "timestamp": "2026-12-04T08:47:45.881Z",
+    "action": "Deprecated provider: VitestTestDB_1796374065856 (Testing deprecation flow)",
+    "author": "User",
+    "filename": "v135_2026-12-04T08-47-45-881Z.yaml",
+    "size": 4328
+  },
+  {
+    "version": "v134",
+    "versionNumber": 134,
+    "timestamp": "2026-12-04T08:47:45.877Z",
+    "action": "Version bump for VitestTestDB_1796374065856 (1.0.1 -> 2.0.0)",
+    "author": "User",
+    "filename": "v134_2026-12-04T08-47-45-877Z.yaml",
+    "size": 4307
+  },
+  {
+    "version": "v133",
+    "versionNumber": 133,
+    "timestamp": "2026-12-04T08:47:45.871Z",
+    "action": "Updated provider: VitestTestDB_1796374065856",
+    "author": "User",
+    "filename": "v133_2026-12-04T08-47-45-871Z.yaml",
+    "size": 4113
+  },
+  {
+    "version": "v132",
+    "versionNumber": 132,
+    "timestamp": "2026-12-04T08:47:45.865Z",
+    "action": "Added new provider: VitestTestDB_1796374065856",
+    "author": "User",
+    "filename": "v132_2026-12-04T08-47-45-865Z.yaml",
+    "size": 4069
+  },
+  {
+    "version": "v131",
+    "versionNumber": 131,
+    "timestamp": "2026-12-04T08:44:50.547Z",
+    "action": "Deleted provider: VitestTestDB_1796373890518",
+    "author": "User",
+    "filename": "v131_2026-12-04T08-44-50-547Z.yaml",
+    "size": 3613
+  },
+  {
+    "version": "v130",
+    "versionNumber": 130,
+    "timestamp": "2026-12-04T08:44:50.543Z",
+    "action": "Deprecated provider: VitestTestDB_1796373890518 (Testing deprecation flow)",
+    "author": "User",
+    "filename": "v130_2026-12-04T08-44-50-543Z.yaml",
+    "size": 4328
+  },
+  {
+    "version": "v129",
+    "versionNumber": 129,
+    "timestamp": "2026-12-04T08:44:50.538Z",
+    "action": "Version bump for VitestTestDB_1796373890518 (1.0.1 -> 2.0.0)",
+    "author": "User",
+    "filename": "v129_2026-12-04T08-44-50-538Z.yaml",
+    "size": 4307
+  },
+  {
+    "version": "v128",
+    "versionNumber": 128,
+    "timestamp": "2026-12-04T08:44:50.533Z",
+    "action": "Updated provider: VitestTestDB_1796373890518",
+    "author": "User",
+    "filename": "v128_2026-12-04T08-44-50-533Z.yaml",
+    "size": 4113
+  },
+  {
+    "version": "v127",
+    "versionNumber": 127,
+    "timestamp": "2026-12-04T08:44:50.527Z",
+    "action": "Added new provider: VitestTestDB_1796373890518",
+    "author": "User",
+    "filename": "v127_2026-12-04T08-44-50-527Z.yaml",
+    "size": 4069
+  },
+  {
     "version": "v126",
     "versionNumber": 126,
     "timestamp": "2026-08-31T16:32:05.043Z",

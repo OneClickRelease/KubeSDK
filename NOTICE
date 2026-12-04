@@ -1,0 +1,29 @@
+KubeSDK (platform-definition-sdk)
+Copyright (C) 2026 OneClickRelease and contributors
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+---
+
+Network Interaction Notice (AGPL-3.0 Section 13):
+If you modify this program, your modified version must prominently offer all
+users interacting with it remotely through a computer network an opportunity
+to receive the Corresponding Source of your version by providing access to the
+Corresponding Source from a network server at no charge, through some standard
+or customary means of facilitating copying of software.
+
+Third-Party Components:
+This project depends on third-party packages listed in `package.json` and
+`package-lock.json`, each governed by its own respective license.
+
