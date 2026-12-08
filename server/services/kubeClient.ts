@@ -688,24 +688,26 @@ export async function fetchLiveClusterResources(
   namespace?: string
 ): Promise<K8sResource[]> {
   const nsPrefix = namespace ? `/namespaces/${encodeURIComponent(namespace)}` : '';
-  const endpoints = [
-    `/api/v1${nsPrefix}/pods`,
-    `/api/v1${nsPrefix}/services`,
-    `/api/v1${nsPrefix}/persistentvolumeclaims`,
-    `/api/v1${nsPrefix}/events`,
-    `/apis/apps/v1${nsPrefix}/deployments`,
-    `/apis/networking.k8s.io/v1${nsPrefix}/ingresses`,
-    '/api/v1/nodes',
+  const endpoints: Array<{ path: string; kind: string }> = [
+    { path: `/api/v1${nsPrefix}/pods`, kind: 'Pod' },
+    { path: `/api/v1${nsPrefix}/services`, kind: 'Service' },
+    { path: `/api/v1${nsPrefix}/persistentvolumeclaims`, kind: 'PersistentVolumeClaim' },
+    { path: `/api/v1${nsPrefix}/events`, kind: 'Event' },
+    { path: `/apis/apps/v1${nsPrefix}/deployments`, kind: 'Deployment' },
+    { path: `/apis/networking.k8s.io/v1${nsPrefix}/ingresses`, kind: 'Ingress' },
+    { path: '/api/v1/nodes', kind: 'Node' },
   ];
 
   const resources: K8sResource[] = [];
   for (const ep of endpoints) {
     try {
-      const list = (await executeRbacK8sRequest(cluster.id, cluster.apiServerUrl, ep)) as {
+      const list = (await executeRbacK8sRequest(cluster.id, cluster.apiServerUrl, ep.path)) as {
         items?: K8sResource[];
       };
       if (Array.isArray(list.items)) {
-        resources.push(...list.items);
+        for (const item of list.items) {
+          resources.push(item.kind ? item : { ...item, kind: ep.kind });
+        }
       }
     } catch {
       // Skip endpoints forbidden by operator RBAC

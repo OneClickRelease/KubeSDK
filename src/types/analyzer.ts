@@ -93,6 +93,45 @@ export interface AnalyzerExecutionStat {
   error?: string;
 }
 
+export type QualityRating = 'A' | 'B' | 'C' | 'D' | 'E';
+export type RuleSeverity = 'Blocker' | 'Critical' | 'Major' | 'Minor' | 'Info';
+export type RuleCategory = 'Security' | 'Reliability' | 'Maintainability' | 'Resilience' | 'Cost & Scale';
+
+export interface RuleAssessmentResult {
+  ruleId: string;
+  title: string;
+  category: RuleCategory;
+  severity: RuleSeverity;
+  rank: number;
+  maxScore: number;
+  earnedScore: number;
+  rating: QualityRating;
+  passed: boolean;
+  matchedResources: string[];
+  proposal?: string;
+  potentialScoreGain: number;
+}
+
+export interface ClusterMaturityReport {
+  overallScore: number;
+  overallRating: QualityRating;
+  maturityLevel: string;
+  qualityGate: 'PASSED' | 'WARN' | 'FAILED';
+  gateColor?: 'GREEN' | 'AMBER' | 'RED';
+  skippedCount?: number;
+  categoryRatings: Record<string, { score: number; maxScore: number; rating: QualityRating }>;
+  ruleResults: RuleAssessmentResult[];
+  improvementProposals: Array<{
+    ruleId: string;
+    title: string;
+    severity: RuleSeverity;
+    rank: number;
+    scoreGain: number;
+    proposal: string;
+    affectedCount: number;
+  }>;
+}
+
 export interface DiagnosticScanPayload {
   scanId: string;
   clusterName: string;
@@ -102,5 +141,6 @@ export interface DiagnosticScanPayload {
   totalDurationMs: number;
   analyzerStats: AnalyzerExecutionStat[];
   findings: DiagnosticFinding[];
+  maturityReport?: ClusterMaturityReport;
 }
 

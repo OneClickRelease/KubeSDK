@@ -1,13 +1,13 @@
 {
-  "activeBackendId": "backend-1796721110287",
+  "activeBackendId": "backend-1796728976508",
   "backends": [
     {
-      "id": "backend-1796721110287",
-      "name": "ggj",
+      "id": "backend-1796728976508",
+      "name": "dgfdfg",
       "provider": "openai",
-      "model": "gpt-4o",
-      "endpoint": "admin",
-      "vaultSecretRef": "secret-backend-1796721110287",
+      "model": "~google/gemini-hydrogen-latest",
+      "endpoint": "https://openrouter.ai/api/v1",
+      "vaultSecretRef": "secret-backend-1796728976508",
       "isLocalDmz": false,
       "enabled": true
     }

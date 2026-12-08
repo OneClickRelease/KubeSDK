@@ -1,9 +1,9 @@
 {
   "cluster-token-kubeconfig-kind-dev": {
-    "iv": "570aebeef3b66c543e8d77d6",
-    "authTag": "2dbf6c9e92a395cdafc213577f044af1",
-    "ciphertext": "67369bd35875cd00f8216328d9158e56e0",
-    "updatedAt": "2026-12-08T09:03:55.745Z"
+    "iv": "a48191e9d19b0c208945605f",
+    "authTag": "935b95c1f58de1ace47ef3e948cb09c4",
+    "ciphertext": "a61e5483e78f555bd4f1ca57284b9703bf",
+    "updatedAt": "2026-12-08T11:19:55.109Z"
   },
   "cluster-mtls-kubeconfig-k3d-kttm-engine": {
     "iv": "e7025a5844680861551c4261",
@@ -22,5 +22,29 @@
     "authTag": "cf918814cc01c733f5b10c5d5a3be113",
     "ciphertext": "5a407c780b100dcb",
     "updatedAt": "2026-12-08T09:11:50.291Z"
+  },
+  "secret-backend-1796723846364": {
+    "iv": "c9ce24bb1f2aa4cabed1cc4f",
+    "authTag": "bec5768fd8e629e6fac28759261b79d2",
+    "ciphertext": "fb8b43fe16dac34d6810d72198c791bbdabb6ebf18b12a6174b9c22f5943cf16e29b0fcc02aedfd31fac6aa88ec0b4939479cf9bb9f75670338d36f724925d6c7628c59fdc64a861d3",
+    "updatedAt": "2026-12-08T09:57:27.265Z"
+  },
+  "secret-backend-1796724245450": {
+    "iv": "74436b9132dac3d9d6749c30",
+    "authTag": "2859a1d88d4caad5f6604299f90c13c6",
+    "ciphertext": "5058bd0377d7af4be1899ef8d9c2eefff9f2e14ebd11e823f0615355cbe544b79b3673c72e1bdd8bf62491d18a49e2d92a109329fd1e1fdc94b38837cc8307ac0e8acfa2e3a0c813c1",
+    "updatedAt": "2026-12-08T10:04:06.219Z"
+  },
+  "secret-backend-1796725455677": {
+    "iv": "f2f3e398cac25309b9b6553b",
+    "authTag": "45b210d833053f2f1788a337fafc8737",
+    "ciphertext": "4668f5424fd95f6a8c0d14bbe8183580fab149d53c28d62ef887135064e3e10b52e6f832e56b3708f1f2ef45c3359ac455e541ef992d1b2ac79e231c90a8c72d84732ca6e5e06604d9",
+    "updatedAt": "2026-12-08T10:24:16.153Z"
+  },
+  "secret-backend-1796728976508": {
+    "iv": "eb3e0caba99314c34040fd8c",
+    "authTag": "deea6ebbdd0217b7e4eecee6f786e18c",
+    "ciphertext": "907e0ff50bf7df498a152a897b40619b2cd503e7967e8a843abcce436f080119eff914a9040add50dc8ed83382bd416a0099c508379e794aefe0391e90069c9805bc1fbc05d3aaec14",
+    "updatedAt": "2026-12-08T11:22:57.686Z"
   }
 }

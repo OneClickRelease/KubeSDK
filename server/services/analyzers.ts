@@ -12,6 +12,8 @@ import { createAnonymizationSession } from './anonymizer';
 import { assertDmzPolicy, generateDiagnosticCompletion } from './aiProviders';
 import { defaultVault } from './vault';
 import { defaultAuditLog } from './auditLog';
+import { defaultAgentPackageStore } from './agentPackage';
+import { assessClusterMaturity } from './maturityScorer';
 
 export interface ScanOptions {
   clusterName: string;
@@ -282,6 +284,14 @@ export async function runDiagnosticScan(options: ScanOptions): Promise<Diagnosti
     processedFindings.push(masked);
   }
 
+  const agentPkg = defaultAgentPackageStore.load();
+  const maturityReport = assessClusterMaturity(
+    agentPkg.rules,
+    filteredResources,
+    processedFindings,
+    options.aiConfig
+  );
+
   const payload: DiagnosticScanPayload = {
     scanId,
     clusterName: options.clusterName,
@@ -291,6 +301,7 @@ export async function runDiagnosticScan(options: ScanOptions): Promise<Diagnosti
     totalDurationMs: Number((performance.now() - scanStart).toFixed(2)),
     analyzerStats,
     findings: processedFindings,
+    maturityReport,
   };
 
   defaultAuditLog.record('diagnostic.scan', {

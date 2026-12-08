@@ -17,14 +17,17 @@ import {
   applyResourceYaml,
   deleteClusterResource,
   patchClusterResource,
+  resolveResourceApiPath,
   addK3dAgentNodes,
 } from '../services/kubeClient';
+import { generateK8sFixPatch } from '../services/aiProviders';
 import { defaultVault } from '../services/vault';
 import { defaultConfigStore } from '../services/configStore';
 import { parseManifestsYaml, buildTopologyAndValidate, K8sResource } from '../services/topology';
 import { runDiagnosticScan } from '../services/analyzers';
 import { defaultRemoteCache } from '../services/remoteCache';
 import { defaultAuditLog } from '../services/auditLog';
+import { defaultReportStore } from '../services/reportStore';
 
 const router = Router();
 
@@ -207,6 +210,89 @@ router.post('/kubeview/clusters/:id/nodes/add', async (req, res) => {
   }
 });
 
+router.post('/kubeview/clusters/:id/propose-fix', async (req, res) => {
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+
+  const { kind, namespace = 'default', name, issue } = req.body as {
+    kind?: string;
+    namespace?: string;
+    name?: string;
+    issue?: string;
+  };
+  if (!kind || !name || !issue) {
+    return res.status(400).json({ error: 'kind, name, and issue are required' });
+  }
+
+  let resourceSnippet = `kind: ${kind}\nmetadata:\n  name: ${name}\n  namespace: ${namespace}`;
+  try {
+    const apiPath = resolveResourceApiPath(kind, namespace, name);
+    const liveObj = await executeRbacK8sRequest(cluster.id, cluster.apiServerUrl, apiPath);
+    resourceSnippet = yaml.dump(liveObj, { noRefs: true }).slice(0, 2200);
+  } catch {
+    // Use minimal identifier snippet if GET is restricted
+  }
+
+  const aiConfig = defaultConfigStore.load();
+  const activeBackend = aiConfig.backends.find((b) => b.id === aiConfig.activeBackendId && b.enabled);
+  const apiKey = activeBackend?.vaultSecretRef
+    ? defaultVault.getSecret(activeBackend.vaultSecretRef)
+    : null;
+
+  const proposal = await generateK8sFixPatch(activeBackend, apiKey, {
+    kind,
+    namespace,
+    name,
+    issue,
+    resourceSnippet,
+  });
+
+  res.json({
+    kind,
+    namespace,
+    name,
+    issue,
+    ...proposal,
+  });
+});
+
+router.post('/kubeview/clusters/:id/apply-fix', async (req, res) => {
+  const { kind, namespace = 'default', name, patchYaml, approved } = req.body as {
+    kind?: string;
+    namespace?: string;
+    name?: string;
+    patchYaml?: string;
+    approved?: boolean;
+  };
+
+  if (approved !== true) {
+    return res.status(400).json({ error: 'Explicit user approval (approved: true) is required before applying changes to the cluster.' });
+  }
+  if (!kind || !name || !patchYaml) {
+    return res.status(400).json({ error: 'kind, name, and patchYaml are required' });
+  }
+
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+
+  try {
+    const patchObj = yaml.load(patchYaml) as Record<string, unknown> | null;
+    if (!patchObj || typeof patchObj !== 'object') {
+      return res.status(400).json({ error: 'Invalid patch YAML object' });
+    }
+    await patchClusterResource(cluster, kind, namespace, name, patchObj);
+    defaultAuditLog.record('cluster.ai_fix.approved_apply', {
+      clusterId: cluster.id,
+      kind,
+      namespace,
+      name,
+    });
+    res.json({ ok: true, message: `Approved fix applied to ${kind}/${namespace}/${name}.` });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to apply fix' });
+  }
+});
+
 router.post('/kubeview/clusters/kubeconfig', async (req, res) => {
   const { kubeconfigYaml } = req.body as { kubeconfigYaml?: string };
   if (!kubeconfigYaml) return res.status(400).json({ error: 'kubeconfigYaml is required' });
@@ -362,7 +448,14 @@ router.post('/kubeview/scan', async (req, res) => {
       defaultRemoteCache.put(cacheKey, scan, aiConfig.remoteCache);
     }
 
-    res.json({ scan, cached: false, topology: buildTopologyAndValidate(parsedResources) });
+    const savedReport = defaultReportStore.saveScan(scan);
+
+    res.json({
+      scan,
+      reportMeta: savedReport.meta,
+      cached: false,
+      topology: buildTopologyAndValidate(parsedResources),
+    });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Diagnostic scan failed' });
   }
@@ -458,6 +551,55 @@ router.post('/kubeview/actions', async (req, res) => {
 
 router.get('/kubeview/audit', (_req, res) => {
   res.json({ entries: defaultAuditLog.list(100), integrity: defaultAuditLog.verifyChain() });
+});
+
+router.get('/kubeview/reports', (req, res) => {
+  const clusterName = typeof req.query.clusterName === 'string' ? req.query.clusterName : undefined;
+  res.json({ reports: defaultReportStore.list(clusterName) });
+});
+
+router.get('/kubeview/reports/compare', (req, res) => {
+  const baseId = String(req.query.baseId || '');
+  const targetId = String(req.query.targetId || '');
+  if (!baseId || !targetId) {
+    return res.status(400).json({ error: 'baseId and targetId are required' });
+  }
+  const comparison = defaultReportStore.compare(baseId, targetId);
+  if (!comparison) return res.status(404).json({ error: 'One or both reports not found' });
+  res.json({ comparison });
+});
+
+router.get('/kubeview/reports/:id', (req, res) => {
+  const record = defaultReportStore.get(req.params.id);
+  if (!record) return res.status(404).json({ error: 'Report not found' });
+  res.json({ report: record });
+});
+
+router.get('/kubeview/reports/:id/download', (req, res) => {
+  const record = defaultReportStore.get(req.params.id);
+  if (!record) return res.status(404).json({ error: 'Report not found' });
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="kubesdk-report-${record.meta.clusterName}-v${record.meta.version}.json"`
+  );
+  res.send(JSON.stringify(record, null, 2));
+});
+
+router.delete('/kubeview/reports/:id', (req, res) => {
+  const deleted = defaultReportStore.delete(req.params.id);
+  if (!deleted) return res.status(404).json({ error: 'Report not found' });
+  defaultAuditLog.record('report.delete', { reportId: req.params.id });
+  res.json({ ok: true });
+});
+
+router.post('/kubeview/reports/:id/ignore', (req, res) => {
+  const { findingId, ignored = true } = req.body as { findingId?: string; ignored?: boolean };
+  if (!findingId) return res.status(400).json({ error: 'findingId is required' });
+  const updated = defaultReportStore.setFindingIgnored(req.params.id, findingId, Boolean(ignored));
+  if (!updated) return res.status(404).json({ error: 'Report not found' });
+  defaultAuditLog.record('report.finding.ignore', { reportId: req.params.id, findingId, ignored });
+  res.json({ report: updated });
 });
 
 export default router;

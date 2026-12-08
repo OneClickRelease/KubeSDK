@@ -14,12 +14,19 @@ import {
   Terminal,
   Activity,
   Trash2,
+  Sparkles,
+  X,
+  History,
+  GitCompare,
+  EyeOff,
+  Eye,
 } from 'lucide-react';
 import { ConnectClusterModal } from './ConnectClusterModal';
 import { ClusterExplorer } from './ClusterExplorer';
 import {
   ClusterContext,
   DiagnosticScanPayload,
+  AIBackendDefinition,
   CORE_ANALYZERS,
   OPTIONAL_ANALYZERS,
 } from '../../types';
@@ -80,7 +87,7 @@ spec:
 export const KubeView: React.FC = () => {
   const [clusters, setClusters] = React.useState<ClusterContext[]>([]);
   const [activeClusterId, setActiveClusterId] = React.useState<string>('');
-  const [activeTab, setActiveTab] = React.useState<'inventory' | 'diagnostics' | 'topology' | 'editor' | 'audit'>('inventory');
+  const [activeTab, setActiveTab] = React.useState<'inventory' | 'diagnostics' | 'topology' | 'editor' | 'reports' | 'audit'>('inventory');
 
   const [showConnect, setShowConnect] = React.useState(false);
   const [probingId, setProbingId] = React.useState<string | null>(null);
@@ -90,12 +97,176 @@ export const KubeView: React.FC = () => {
   const [namespaceFilter, setNamespaceFilter] = React.useState('');
   const [resourceFilter, setResourceFilter] = React.useState('');
   const [enableAi, setEnableAi] = React.useState(false);
+  const [activeAiBackend, setActiveAiBackend] = React.useState<AIBackendDefinition | null>(null);
   const [isScanning, setIsScanning] = React.useState(false);
   const [scanResult, setScanResult] = React.useState<DiagnosticScanPayload | null>(null);
   const [nodes, setNodes] = React.useState<TopologyNode[]>([]);
   const [edges, setEdges] = React.useState<TopologyEdge[]>([]);
   const [dryRunResult, setDryRunResult] = React.useState<string | null>(null);
   const [auditEntries, setAuditEntries] = React.useState<Array<{ seq: number; timestamp: string; action: string }>>([]);
+  const [proposingFix, setProposingFix] = React.useState(false);
+  const [applyingFix, setApplyingFix] = React.useState(false);
+  const [fixModal, setFixModal] = React.useState<{
+    kind: string;
+    namespace: string;
+    name: string;
+    issue: string;
+    explanation: string;
+    patchYaml: string;
+    liveAiUsed: boolean;
+    provider: string;
+    model: string;
+    error?: string;
+  } | null>(null);
+  const [fixApplyStatus, setFixApplyStatus] = React.useState<string | null>(null);
+  const [savedReports, setSavedReports] = React.useState<
+    Array<{
+      reportId: string;
+      version: number;
+      clusterName: string;
+      timestamp: string;
+      overallScore?: number;
+      overallRating?: string;
+      gateColor?: string;
+      qualityGate?: string;
+      findingsCount: number;
+      ignoredCount: number;
+    }>
+  >([]);
+  const [activeReportVersion, setActiveReportVersion] = React.useState<number | null>(null);
+  const [ignoredIds, setIgnoredIds] = React.useState<Set<string>>(new Set());
+  const [compareBaseId, setCompareBaseId] = React.useState('');
+  const [compareTargetId, setCompareTargetId] = React.useState('');
+  const [comparison, setComparison] = React.useState<{
+    base: { version: number; clusterName: string; overallScore?: number };
+    target: { version: number; clusterName: string; overallScore?: number };
+    scoreDelta: number;
+    resolvedFindings: Array<{ id: string; resourceId: string; analyzer: string; rawError: string }>;
+    newFindings: Array<{ id: string; resourceId: string; analyzer: string; rawError: string }>;
+    unchangedCount: number;
+  } | null>(null);
+
+  const loadReports = React.useCallback(async () => {
+    try {
+      const res = await fetch('/api/kubeview/reports');
+      if (res.ok) {
+        const data = await res.json();
+        setSavedReports(data.reports || []);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  React.useEffect(() => {
+    loadReports();
+  }, [loadReports]);
+
+  const handleLoadSavedReport = async (reportId: string) => {
+    const res = await fetch(`/api/kubeview/reports/${encodeURIComponent(reportId)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.report) {
+      setScanResult(data.report.scan);
+      setActiveReportVersion(data.report.meta.version);
+      setIgnoredIds(new Set(data.report.ignoredFindingIds || []));
+      setActiveTab('diagnostics');
+    }
+  };
+
+  const handleDeleteReport = async (reportId: string) => {
+    await fetch(`/api/kubeview/reports/${encodeURIComponent(reportId)}`, { method: 'DELETE' });
+    await loadReports();
+  };
+
+  const handleToggleIgnore = async (findingId: string) => {
+    if (!scanResult) return;
+    const nextIgnored = !ignoredIds.has(findingId);
+    const res = await fetch(`/api/kubeview/reports/${encodeURIComponent(scanResult.scanId)}/ignore`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ findingId, ignored: nextIgnored }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setIgnoredIds(new Set(data.report?.ignoredFindingIds || []));
+      await loadReports();
+    }
+  };
+
+  const handleCompareReports = async () => {
+    if (!compareBaseId || !compareTargetId) return;
+    const res = await fetch(
+      `/api/kubeview/reports/compare?baseId=${encodeURIComponent(compareBaseId)}&targetId=${encodeURIComponent(compareTargetId)}`
+    );
+    if (res.ok) {
+      const data = await res.json();
+      setComparison(data.comparison);
+    }
+  };
+
+  const handleProposeFix = async (resourceId: string, issue: string) => {
+    if (!activeClusterId) return;
+    const parts = resourceId.split('/');
+    const kind = parts[0] || 'Deployment';
+    const namespace = parts[1] || 'default';
+    const name = parts[2] || parts[1] || '';
+    if (!name) return;
+
+    setProposingFix(true);
+    setFixApplyStatus(null);
+    try {
+      const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(activeClusterId)}/propose-fix`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind, namespace, name, issue }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setFixModal({
+          kind: data.kind,
+          namespace: data.namespace,
+          name: data.name,
+          issue: data.issue,
+          explanation: data.explanation,
+          patchYaml: data.patchYaml,
+          liveAiUsed: Boolean(data.liveAiUsed),
+          provider: data.provider || 'none',
+          model: data.model || '',
+        });
+      }
+    } finally {
+      setProposingFix(false);
+    }
+  };
+
+  const handleApproveAndApplyFix = async () => {
+    if (!activeClusterId || !fixModal) return;
+    setApplyingFix(true);
+    try {
+      const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(activeClusterId)}/apply-fix`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: fixModal.kind,
+          namespace: fixModal.namespace,
+          name: fixModal.name,
+          patchYaml: fixModal.patchYaml,
+          approved: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFixModal({ ...fixModal, error: data.error || 'Failed to apply fix' });
+        return;
+      }
+      setFixApplyStatus(data.message);
+      setFixModal(null);
+      await handleRunScan();
+    } finally {
+      setApplyingFix(false);
+    }
+  };
 
   React.useEffect(() => {
     fetch('/api/kubeview/clusters')
@@ -110,12 +281,26 @@ export const KubeView: React.FC = () => {
         }
       })
       .catch(() => {});
+    fetch('/api/ai-config')
+      .then((r) => r.json())
+      .then((d) => {
+        const cfg = d.config;
+        const active = cfg?.backends?.find(
+          (b: AIBackendDefinition) => b.id === cfg.activeBackendId && b.enabled
+        );
+        if (active) {
+          setActiveAiBackend(active);
+          setEnableAi(true);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const activeCluster = clusters.find((c) => c.id === activeClusterId);
 
   const handleRunScan = async () => {
     setIsScanning(true);
+    setActiveTab('diagnostics');
     try {
       const res = await fetch('/api/kubeview/scan', {
         method: 'POST',
@@ -131,7 +316,12 @@ export const KubeView: React.FC = () => {
         }),
       });
       const data = await res.json();
-      if (data.scan) setScanResult(data.scan);
+      if (data.scan) {
+        setScanResult(data.scan);
+        setActiveReportVersion(data.reportMeta?.version ?? null);
+        setIgnoredIds(new Set());
+        await loadReports();
+      }
       if (data.topology) {
         setNodes(data.topology.nodes || []);
         setEdges(data.topology.edges || []);
@@ -217,7 +407,18 @@ export const KubeView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+              activeAiBackend
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                : 'bg-amber-50 border-amber-200 text-amber-700'
+            }`}
+          >
+            {activeAiBackend
+              ? `AI Agent: ${activeAiBackend.name} (${activeAiBackend.model})`
+              : 'AI Agent: Not Configured'}
+          </span>
           <div className="flex items-center gap-2 bg-white border border-[#E9ECEF] rounded-xl px-3 py-2 text-sm">
             <Server size={16} className="text-[#0D6EFD]" />
             <select
@@ -327,6 +528,7 @@ export const KubeView: React.FC = () => {
             [
               { id: 'inventory', label: 'Cluster Inventory', icon: Server },
               { id: 'diagnostics', label: 'AI Diagnostics', icon: ShieldAlert },
+              { id: 'reports', label: `Saved Reports (${savedReports.length})`, icon: History },
               { id: 'topology', label: 'Relational Topology', icon: Network },
               { id: 'editor', label: 'Manifest & Dry-Run', icon: FileCode2 },
               { id: 'audit', label: 'Audit Trail', icon: Terminal },
@@ -339,6 +541,7 @@ export const KubeView: React.FC = () => {
                 onClick={() => {
                   setActiveTab(t.id);
                   if (t.id === 'audit') loadAudit();
+                  if (t.id === 'reports') loadReports();
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 ${
                   activeTab === t.id
@@ -380,10 +583,18 @@ export const KubeView: React.FC = () => {
             placeholder="Kinds (e.g. Service,Ingress)"
             className="px-3 py-1.5 text-xs rounded-lg border border-[#DEE2E6]"
           />
-          <label className="flex items-center gap-1.5 text-xs text-[#495057] px-2">
+          <label
+            className="flex items-center gap-1.5 text-xs text-[#495057] px-2"
+            title={
+              activeAiBackend
+                ? `Using ${activeAiBackend.name} (${activeAiBackend.model})`
+                : 'Configure an AI provider in Settings -> AI Configuration first'
+            }
+          >
             <input
               type="checkbox"
               checked={enableAi}
+              disabled={!activeAiBackend}
               onChange={(e) => setEnableAi(e.target.checked)}
             />
             AI Enrichment
@@ -432,13 +643,190 @@ export const KubeView: React.FC = () => {
                 </div>
                 <div className="p-4 bg-white rounded-2xl border border-[#E9ECEF]">
                   <p className="text-xs text-[#6C757D]">Cluster</p>
-                  <p className="text-lg font-bold text-[#1A1A1A] truncate">{scanResult.clusterName}</p>
+                  <p className="text-lg font-bold text-[#1A1A1A] truncate">
+                    {scanResult.clusterName}
+                    {activeReportVersion !== null && (
+                      <span className="ml-2 text-xs px-2 py-0.5 rounded-full bg-[#E7F1FF] text-[#0D6EFD]">
+                        v{activeReportVersion}
+                      </span>
+                    )}
+                  </p>
                 </div>
               </div>
 
+              {scanResult.maturityReport && (
+                <div className="p-6 bg-white rounded-2xl border border-[#E9ECEF] shadow-sm space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                      <div
+                        className={`w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-extrabold ${
+                          scanResult.maturityReport.overallRating === 'A'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : scanResult.maturityReport.overallRating === 'B'
+                            ? 'bg-teal-100 text-teal-700'
+                            : scanResult.maturityReport.overallRating === 'C'
+                            ? 'bg-amber-100 text-amber-700'
+                            : 'bg-red-100 text-red-700'
+                        }`}
+                      >
+                        {scanResult.maturityReport.overallRating}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-bold text-lg text-[#1A1A1A]">
+                            Cluster Design Maturity: {scanResult.maturityReport.overallScore}%
+                          </h3>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                              scanResult.maturityReport.qualityGate === 'PASSED'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : scanResult.maturityReport.qualityGate === 'WARN'
+                                ? 'bg-amber-50 text-amber-700'
+                                : 'bg-red-50 text-red-700'
+                            }`}
+                          >
+                            {scanResult.maturityReport.gateColor || scanResult.maturityReport.qualityGate} · {scanResult.maturityReport.qualityGate}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#6C757D]">
+                          {scanResult.maturityReport.maturityLevel} · Deterministic live-cluster assessment (Zero AI Hallucination)
+                          {scanResult.maturityReport.skippedCount ? ` (${scanResult.maturityReport.skippedCount} N/A skipped)` : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {Object.entries(scanResult.maturityReport.categoryRatings).map(([cat, info]) => (
+                        <div
+                          key={cat}
+                          className="px-3 py-2 rounded-xl bg-[#F8F9FA] border border-[#E9ECEF] flex items-center gap-2 text-xs"
+                        >
+                          <span className="font-bold px-1.5 py-0.5 rounded bg-white border border-[#DEE2E6]">
+                            {info.rating}
+                          </span>
+                          <div>
+                            <p className="font-semibold text-[#1A1A1A]">{cat}</p>
+                            <p className="text-[10px] text-[#6C757D]">
+                              {info.score}/{info.maxScore} pts
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {scanResult.maturityReport.improvementProposals.length > 0 && (
+                    <div className="pt-4 border-t border-[#E9ECEF] space-y-2">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#495057]">
+                        Improvement Proposals to Boost Rating &amp; Score
+                      </p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {scanResult.maturityReport.improvementProposals.map((p) => (
+                          <div
+                            key={p.ruleId}
+                            className="p-3.5 rounded-xl bg-[#F8F9FA] border border-[#E9ECEF] space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="font-bold text-[#1A1A1A]">
+                                #{p.rank} [{p.ruleId}] {p.title}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[11px] shrink-0">
+                                +{p.scoreGain}% pts
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#495057]">{p.proposal}</p>
+                            <p className="text-[11px] text-[#6C757D]">
+                              Severity: {p.severity} · Affected resources: {p.affectedCount}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {fixApplyStatus && (
+                    <div className="p-3 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold">
+                      {fixApplyStatus}
+                    </div>
+                  )}
+
+                  {scanResult.maturityReport.ruleResults.length > 0 && (
+                    <div className="pt-4 border-t border-[#E9ECEF] space-y-2">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#495057]">
+                        Assessment Against Standards &amp; Principles ({scanResult.maturityReport.ruleResults.length} Active Rules)
+                      </p>
+                      <div className="overflow-x-auto border border-[#E9ECEF] rounded-xl">
+                        <table className="w-full text-xs">
+                          <thead className="bg-[#F8F9FA] text-[#6C757D] border-b border-[#E9ECEF]">
+                            <tr className="text-left">
+                              <th className="p-2.5">Rank</th>
+                              <th className="p-2.5">Rule</th>
+                              <th className="p-2.5">Category</th>
+                              <th className="p-2.5">Status</th>
+                              <th className="p-2.5">Rating</th>
+                              <th className="p-2.5">Score</th>
+                              <th className="p-2.5">Matched Resources</th>
+                              <th className="p-2.5">AI Fix</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {scanResult.maturityReport.ruleResults.map((rr) => (
+                              <tr key={rr.ruleId} className="border-b border-[#F1F3F5]">
+                                <td className="p-2.5 font-mono font-bold text-[#0D6EFD]">#{rr.rank}</td>
+                                <td className="p-2.5">
+                                  <span className="font-mono text-[#6C757D] mr-1.5">[{rr.ruleId}]</span>
+                                  <span className="font-semibold text-[#1A1A1A]">{rr.title}</span>
+                                </td>
+                                <td className="p-2.5">{rr.category}</td>
+                                <td className="p-2.5">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                      rr.passed
+                                        ? 'bg-emerald-50 text-emerald-700'
+                                        : 'bg-red-50 text-red-700'
+                                    }`}
+                                  >
+                                    {rr.passed ? 'PASS' : 'FAIL'}
+                                  </span>
+                                </td>
+                                <td className="p-2.5 font-bold">{rr.rating}</td>
+                                <td className="p-2.5 font-mono">
+                                  {rr.earnedScore}/{rr.maxScore}
+                                </td>
+                                <td className="p-2.5 font-mono text-[11px] text-[#6C757D] max-w-xs truncate">
+                                  {rr.matchedResources.length > 0 ? rr.matchedResources.join(', ') : '—'}
+                                </td>
+                                <td className="p-2.5">
+                                  {!rr.passed && activeClusterId && rr.matchedResources[0]?.includes('/') && (
+                                    <button
+                                      onClick={() => handleProposeFix(rr.matchedResources[0], rr.proposal || rr.title)}
+                                      disabled={proposingFix}
+                                      className="px-2.5 py-1 rounded-lg bg-[#E7F1FF] text-[#0D6EFD] text-[11px] font-semibold flex items-center gap-1 hover:bg-[#0D6EFD] hover:text-white transition-colors"
+                                    >
+                                      <Sparkles size={11} /> {proposingFix ? '...' : 'Suggest Fix'}
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="space-y-3">
-                {scanResult.findings.map((f) => (
-                  <div key={f.id} className="p-5 bg-white rounded-2xl border border-[#E9ECEF] shadow-sm space-y-2">
+                {scanResult.findings.map((f) => {
+                  const isIgnored = ignoredIds.has(f.id);
+                  return (
+                  <div
+                    key={f.id}
+                    className={`p-5 bg-white rounded-2xl border border-[#E9ECEF] shadow-sm space-y-2 ${
+                      isIgnored ? 'opacity-50' : ''
+                    }`}
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <AlertTriangle
@@ -449,7 +837,29 @@ export const KubeView: React.FC = () => {
                         <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#F8F9FA] border border-[#DEE2E6]">
                           {f.analyzer}
                         </span>
+                        {isIgnored && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-gray-200 text-gray-700 font-bold">
+                            IGNORED
+                          </span>
+                        )}
                       </div>
+                      <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleToggleIgnore(f.id)}
+                        className="px-2 py-1 rounded-lg border border-[#DEE2E6] bg-white text-[11px] font-semibold flex items-center gap-1 hover:bg-[#F8F9FA]"
+                      >
+                        {isIgnored ? <Eye size={11} /> : <EyeOff size={11} />}
+                        {isIgnored ? 'Unignore' : 'Ignore'}
+                      </button>
+                      {activeClusterId && f.resourceId.includes('/') && (
+                        <button
+                          onClick={() => handleProposeFix(f.resourceId, f.rawError)}
+                          disabled={proposingFix}
+                          className="px-2.5 py-1 rounded-lg bg-[#E7F1FF] text-[#0D6EFD] text-[11px] font-semibold flex items-center gap-1 hover:bg-[#0D6EFD] hover:text-white transition-colors"
+                        >
+                          <Sparkles size={11} /> Suggest Fix
+                        </button>
+                      )}
                       {f.docsUrl && (
                         <a
                           href={f.docsUrl}
@@ -460,6 +870,7 @@ export const KubeView: React.FC = () => {
                           Kubernetes Docs <ExternalLink size={12} />
                         </a>
                       )}
+                      </div>
                     </div>
                     <p className="text-sm text-[#495057]">{f.rawError}</p>
                     {f.sanitizedPayload && f.sanitizedPayload !== f.rawError && (
@@ -476,10 +887,138 @@ export const KubeView: React.FC = () => {
                       </div>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}
+        </div>
+      )}
+
+      {activeTab === 'reports' && (
+        <div className="space-y-4">
+          {/* Compare Bar */}
+          <div className="p-5 bg-white rounded-2xl border border-[#E9ECEF] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-bold text-base flex items-center gap-2">
+                <GitCompare size={18} className="text-[#0D6EFD]" /> Compare Stored Report Versions
+              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={compareBaseId}
+                  onChange={(e) => setCompareBaseId(e.target.value)}
+                  className="px-3 py-1.5 text-xs rounded-xl border border-[#DEE2E6] bg-white"
+                >
+                  <option value="">Base version...</option>
+                  {savedReports.map((r) => (
+                    <option key={r.reportId} value={r.reportId}>
+                      {r.clusterName} v{r.version} ({r.overallScore ?? '—'}%)
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={compareTargetId}
+                  onChange={(e) => setCompareTargetId(e.target.value)}
+                  className="px-3 py-1.5 text-xs rounded-xl border border-[#DEE2E6] bg-white"
+                >
+                  <option value="">Target version...</option>
+                  {savedReports.map((r) => (
+                    <option key={r.reportId} value={r.reportId}>
+                      {r.clusterName} v{r.version} ({r.overallScore ?? '—'}%)
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={handleCompareReports}
+                  className="px-3 py-1.5 rounded-xl bg-[#0D6EFD] text-white text-xs font-semibold"
+                >
+                  Compare
+                </button>
+              </div>
+            </div>
+
+            {comparison && (
+              <div className="p-4 rounded-xl bg-[#F8F9FA] border border-[#E9ECEF] space-y-2 text-xs">
+                <div className="flex flex-wrap items-center gap-4 font-bold">
+                  <span>
+                    v{comparison.base.version} ({comparison.base.overallScore ?? 0}%) → v{comparison.target.version} ({comparison.target.overallScore ?? 0}%)
+                  </span>
+                  <span className={comparison.scoreDelta >= 0 ? 'text-emerald-600' : 'text-red-600'}>
+                    Score Delta: {comparison.scoreDelta >= 0 ? `+${comparison.scoreDelta}%` : `${comparison.scoreDelta}%`}
+                  </span>
+                  <span className="text-emerald-700">Resolved: {comparison.resolvedFindings.length}</span>
+                  <span className="text-red-600">New: {comparison.newFindings.length}</span>
+                  <span className="text-[#6C757D]">Unchanged: {comparison.unchangedCount}</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Saved Reports Table */}
+          <div className="bg-white rounded-2xl border border-[#E9ECEF] overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-[#F8F9FA] text-[#6C757D] border-b border-[#E9ECEF]">
+                <tr className="text-left">
+                  <th className="p-3">Version</th>
+                  <th className="p-3">Cluster</th>
+                  <th className="p-3">Score / Rating</th>
+                  <th className="p-3">Gate</th>
+                  <th className="p-3">Findings (Ignored)</th>
+                  <th className="p-3">Timestamp</th>
+                  <th className="p-3">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {savedReports.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="p-6 text-center text-[#6C757D]">
+                      No saved reports yet. Run a Diagnostic Scan to store v1.
+                    </td>
+                  </tr>
+                ) : (
+                  savedReports.map((r) => (
+                    <tr key={r.reportId} className="border-b border-[#F1F3F5]">
+                      <td className="p-3 font-mono font-bold text-[#0D6EFD]">v{r.version}</td>
+                      <td className="p-3 font-semibold">{r.clusterName}</td>
+                      <td className="p-3 font-bold">
+                        {r.overallScore ?? '—'}% ({r.overallRating ?? '—'})
+                      </td>
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 rounded-full bg-[#F8F9FA] border border-[#DEE2E6] font-semibold">
+                          {r.gateColor || r.qualityGate || '—'}
+                        </span>
+                      </td>
+                      <td className="p-3 font-mono">
+                        {r.findingsCount} ({r.ignoredCount} ignored)
+                      </td>
+                      <td className="p-3 text-[#6C757D]">{new Date(r.timestamp).toLocaleString()}</td>
+                      <td className="p-3 flex items-center gap-2">
+                        <button
+                          onClick={() => handleLoadSavedReport(r.reportId)}
+                          className="px-2.5 py-1 rounded-lg bg-[#E7F1FF] text-[#0D6EFD] font-semibold"
+                        >
+                          View
+                        </button>
+                        <a
+                          href={`/api/kubeview/reports/${encodeURIComponent(r.reportId)}/download`}
+                          className="px-2.5 py-1 rounded-lg border border-[#DEE2E6] bg-white font-semibold flex items-center gap-1"
+                        >
+                          <Download size={11} /> JSON
+                        </a>
+                        <button
+                          onClick={() => handleDeleteReport(r.reportId)}
+                          className="p-1 text-[#ADB5BD] hover:text-red-500"
+                          title="Delete report"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -556,6 +1095,69 @@ export const KubeView: React.FC = () => {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* APPROVAL-GATED AI FIX PROPOSAL MODAL */}
+      {fixModal && (
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E9ECEF] shadow-2xl max-w-2xl w-full p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-bold uppercase text-[#0D6EFD]">
+                  AI Remediation Proposal · Approval Required
+                </p>
+                <h3 className="font-bold text-lg text-[#1A1A1A]">
+                  {fixModal.kind}/{fixModal.namespace}/{fixModal.name}
+                </h3>
+              </div>
+              <button onClick={() => setFixModal(null)} className="p-1 text-[#6C757D]">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-[#F8F9FA] border border-[#E9ECEF] text-xs space-y-1">
+              <p><strong>Detected Issue:</strong> {fixModal.issue}</p>
+              <p><strong>AI Explanation:</strong> {fixModal.explanation}</p>
+              <p className="text-[11px] text-[#6C757D]">
+                Source: {fixModal.liveAiUsed ? `Live AI (${fixModal.provider} · ${fixModal.model})` : 'Deterministic Patch Template'}
+              </p>
+            </div>
+
+            {fixModal.error && (
+              <div className="p-3 rounded-xl bg-red-50 text-red-700 text-xs font-semibold">
+                {fixModal.error}
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="block text-xs font-bold text-[#495057]">
+                Proposed Strategic Merge Patch (YAML) — Review or edit before approving:
+              </label>
+              <textarea
+                value={fixModal.patchYaml}
+                onChange={(e) => setFixModal({ ...fixModal, patchYaml: e.target.value })}
+                rows={10}
+                className="w-full font-mono text-xs p-3 rounded-xl border border-[#DEE2E6] bg-[#F8F9FA]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setFixModal(null)}
+                className="px-4 py-2 rounded-xl border border-[#DEE2E6] text-xs font-semibold"
+              >
+                Reject / Cancel
+              </button>
+              <button
+                onClick={handleApproveAndApplyFix}
+                disabled={applyingFix}
+                className="px-4 py-2 rounded-xl bg-[#0D6EFD] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <CheckCircle2 size={14} /> {applyingFix ? 'Applying...' : 'Approve & Apply to Cluster'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </motion.div>

@@ -2,6 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import express from 'express';
+import request from 'supertest';
+import kubeviewRouter from '../../routes/kubeview';
+import { ReportStore } from '../reportStore';
 import {
   parseKubeconfigYaml,
   discoverLocalKubeconfig,
@@ -102,5 +106,116 @@ users:
     expect(resolveResourceApiPath('Deployment', 'prod', 'web')).toBe('/apis/apps/v1/namespaces/prod/deployments/web');
     expect(resolveResourceApiPath('Ingress', 'prod', 'web-ing')).toBe('/apis/networking.k8s.io/v1/namespaces/prod/ingresses/web-ing');
     expect(() => resolveResourceApiPath('UnknownKind')).toThrow(/Unsupported Kubernetes resource kind/);
+  });
+
+  it('rejects cluster fix application without explicit user approval (approved: true)', async () => {
+    const app = express();
+    app.use(express.json());
+    app.use('/api', kubeviewRouter);
+
+    const res = await request(app)
+      .post('/api/kubeview/clusters/any-cluster/apply-fix')
+      .send({
+        kind: 'Deployment',
+        namespace: 'default',
+        name: 'web',
+        patchYaml: 'spec:\n  replicas: 2\n',
+        approved: false,
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain('Explicit user approval');
+  });
+
+  it('stores, versions, ignores findings, compares, and deletes scan reports', () => {
+    const store = new ReportStore(path.join(tmpDir, 'reports'));
+
+    const v1 = store.saveScan({
+      scanId: 'scan-1',
+      clusterName: 'k3d-dev',
+      timestamp: '2026-12-08T10:00:00Z',
+      namespaceFilter: [],
+      resourceFilter: [],
+      totalDurationMs: 120,
+      analyzerStats: [],
+      findings: [
+        {
+          id: 'f1',
+          analyzer: 'podAnalyzer',
+          severity: 'error',
+          resourceId: 'Pod/default/api-0',
+          kind: 'Pod',
+          namespace: 'default',
+          rawError: 'CrashLoopBackOff',
+        },
+        {
+          id: 'f2',
+          analyzer: 'serviceAnalyzer',
+          severity: 'error',
+          resourceId: 'Service/default/api-svc',
+          kind: 'Service',
+          namespace: 'default',
+          rawError: 'Selector mismatch',
+        },
+      ],
+      maturityReport: {
+        overallScore: 60,
+        overallRating: 'C',
+        maturityLevel: 'Level 3: Defined',
+        qualityGate: 'FAILED',
+        gateColor: 'RED',
+        categoryRatings: {},
+        ruleResults: [],
+        improvementProposals: [],
+      },
+    });
+
+    expect(v1.meta.version).toBe(1);
+
+    const v2 = store.saveScan({
+      scanId: 'scan-2',
+      clusterName: 'k3d-dev',
+      timestamp: '2026-12-08T11:00:00Z',
+      namespaceFilter: [],
+      resourceFilter: [],
+      totalDurationMs: 95,
+      analyzerStats: [],
+      findings: [
+        {
+          id: 'f2-new',
+          analyzer: 'serviceAnalyzer',
+          severity: 'error',
+          resourceId: 'Service/default/api-svc',
+          kind: 'Service',
+          namespace: 'default',
+          rawError: 'Selector mismatch',
+        },
+      ],
+      maturityReport: {
+        overallScore: 90,
+        overallRating: 'A',
+        maturityLevel: 'Level 5: Optimized',
+        qualityGate: 'PASSED',
+        gateColor: 'GREEN',
+        categoryRatings: {},
+        ruleResults: [],
+        improvementProposals: [],
+      },
+    });
+
+    expect(v2.meta.version).toBe(2);
+    expect(store.list('k3d-dev')).toHaveLength(2);
+
+    const ignoredRec = store.setFindingIgnored('scan-1', 'f1', true);
+    expect(ignoredRec?.meta.ignoredCount).toBe(1);
+
+    const cmp = store.compare('scan-1', 'scan-2');
+    expect(cmp?.scoreDelta).toBe(30);
+    expect(cmp?.resolvedFindings).toHaveLength(1);
+    expect(cmp?.resolvedFindings[0].resourceId).toBe('Pod/default/api-0');
+    expect(cmp?.unchangedCount).toBe(1);
+
+    expect(store.delete('scan-1')).toBe(true);
+    expect(store.list('k3d-dev')).toHaveLength(1);
   });
 });
