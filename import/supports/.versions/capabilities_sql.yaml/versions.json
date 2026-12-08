@@ -1,5 +1,95 @@
 [
   {
+    "version": "v246",
+    "versionNumber": 246,
+    "timestamp": "2026-12-08T11:39:44.514Z",
+    "action": "Deleted provider: VitestTestDB_1796729984470",
+    "author": "User",
+    "filename": "v246_2026-12-08T11-39-44-514Z.yaml",
+    "size": 3613
+  },
+  {
+    "version": "v245",
+    "versionNumber": 245,
+    "timestamp": "2026-12-08T11:39:44.503Z",
+    "action": "Deprecated provider: VitestTestDB_1796729984470 (Testing deprecation flow)",
+    "author": "User",
+    "filename": "v245_2026-12-08T11-39-44-503Z.yaml",
+    "size": 4328
+  },
+  {
+    "version": "v244",
+    "versionNumber": 244,
+    "timestamp": "2026-12-08T11:39:44.496Z",
+    "action": "Version bump for VitestTestDB_1796729984470 (1.0.1 -> 2.0.0)",
+    "author": "User",
+    "filename": "v244_2026-12-08T11-39-44-496Z.yaml",
+    "size": 4307
+  },
+  {
+    "version": "v243",
+    "versionNumber": 243,
+    "timestamp": "2026-12-08T11:39:44.487Z",
+    "action": "Updated provider: VitestTestDB_1796729984470",
+    "author": "User",
+    "filename": "v243_2026-12-08T11-39-44-487Z.yaml",
+    "size": 4113
+  },
+  {
+    "version": "v242",
+    "versionNumber": 242,
+    "timestamp": "2026-12-08T11:39:44.478Z",
+    "action": "Added new provider: VitestTestDB_1796729984470",
+    "author": "User",
+    "filename": "v242_2026-12-08T11-39-44-478Z.yaml",
+    "size": 4069
+  },
+  {
+    "version": "v241",
+    "versionNumber": 241,
+    "timestamp": "2026-12-08T11:36:17.257Z",
+    "action": "Deleted provider: VitestTestDB_1796729777210",
+    "author": "User",
+    "filename": "v241_2026-12-08T11-36-17-257Z.yaml",
+    "size": 3613
+  },
+  {
+    "version": "v240",
+    "versionNumber": 240,
+    "timestamp": "2026-12-08T11:36:17.252Z",
+    "action": "Deprecated provider: VitestTestDB_1796729777210 (Testing deprecation flow)",
+    "author": "User",
+    "filename": "v240_2026-12-08T11-36-17-252Z.yaml",
+    "size": 4328
+  },
+  {
+    "version": "v239",
+    "versionNumber": 239,
+    "timestamp": "2026-12-08T11:36:17.247Z",
+    "action": "Version bump for VitestTestDB_1796729777210 (1.0.1 -> 2.0.0)",
+    "author": "User",
+    "filename": "v239_2026-12-08T11-36-17-247Z.yaml",
+    "size": 4307
+  },
+  {
+    "version": "v238",
+    "versionNumber": 238,
+    "timestamp": "2026-12-08T11:36:17.238Z",
+    "action": "Updated provider: VitestTestDB_1796729777210",
+    "author": "User",
+    "filename": "v238_2026-12-08T11-36-17-238Z.yaml",
+    "size": 4113
+  },
+  {
+    "version": "v237",
+    "versionNumber": 237,
+    "timestamp": "2026-12-08T11:36:17.228Z",
+    "action": "Added new provider: VitestTestDB_1796729777210",
+    "author": "User",
+    "filename": "v237_2026-12-08T11-36-17-228Z.yaml",
+    "size": 4069
+  },
+  {
     "version": "v236",
     "versionNumber": 236,
     "timestamp": "2026-12-08T11:19:55.004Z",

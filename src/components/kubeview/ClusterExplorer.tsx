@@ -24,7 +24,13 @@ import {
   Play,
   ShieldOff,
   ShieldCheck,
+  LayoutGrid,
+  Table2,
+  Code2,
 } from 'lucide-react';
+import { ClusterVisualView } from './ClusterVisualView';
+import { ClusterDeveloperView } from './ClusterDeveloperView';
+import { AuditConfirmModal } from './AuditConfirmModal';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface ClusterSnapshot {
@@ -95,6 +101,13 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
   const [error, setError] = React.useState<string | null>(null);
   const [selectedNs, setSelectedNs] = React.useState<string>('all');
   const [search, setSearch] = React.useState('');
+  const [viewMode, setViewMode] = React.useState<'visual' | 'admin' | 'developer'>(() => {
+    try {
+      return (sessionStorage.getItem('kubesdk_view_mode') as 'visual' | 'admin' | 'developer') || 'visual';
+    } catch {
+      return 'visual';
+    }
+  });
   const [tab, setTab] = React.useState<ExplorerTab>(() => {
     try {
       return (sessionStorage.getItem('kubesdk_explorer_tab') as ExplorerTab) || 'overview';
@@ -102,6 +115,14 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
       return 'overview';
     }
   });
+
+  React.useEffect(() => {
+    try {
+      sessionStorage.setItem('kubesdk_view_mode', viewMode);
+    } catch {
+      // ignore
+    }
+  }, [viewMode]);
 
   React.useEffect(() => {
     try {
@@ -128,6 +149,13 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
     'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: example-config\n  namespace: default\ndata:\n  APP_ENV: staging\n'
   );
   const [addingNode, setAddingNode] = React.useState(false);
+  const [pendingConfirm, setPendingConfirm] = React.useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    danger: boolean;
+    onExecute: (reason: string) => Promise<void>;
+  } | null>(null);
 
   const loadSnapshot = React.useCallback(async () => {
     if (!clusterId) return;
@@ -175,42 +203,59 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
     setPodLogs(null);
   };
 
-  const handleDeleteResource = async (kind: string, namespace: string | undefined, name: string) => {
-    const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(clusterId)}/resources`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind, namespace, name }),
+  const handleDeleteResource = (kind: string, namespace: string | undefined, name: string) => {
+    setPendingConfirm({
+      title: `Delete ${kind}`,
+      description: `Permanently delete ${kind}/${namespace ? `${namespace}/` : ''}${name} from the cluster?`,
+      confirmLabel: 'Delete Resource',
+      danger: true,
+      onExecute: async (auditReason) => {
+        const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(clusterId)}/resources`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind, namespace, name, auditReason }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          setActionBanner({ ok: true, text: `Deleted ${kind}/${namespace ? `${namespace}/` : ''}${name}` });
+          setShowBannerDetail(false);
+          setInspected(null);
+          await loadSnapshot();
+        } else {
+          const parsed = formatK8sError(data.error || 'Delete failed');
+          setActionBanner({ ok: false, text: parsed.summary, detail: parsed.detail });
+          setShowBannerDetail(false);
+        }
+      },
     });
-    const data = await res.json();
-    if (res.ok) {
-      setActionBanner({ ok: true, text: `Deleted ${kind}/${namespace ? `${namespace}/` : ''}${name}` });
-      setShowBannerDetail(false);
-      setInspected(null);
-      await loadSnapshot();
-    } else {
-      const parsed = formatK8sError(data.error || 'Delete failed');
-      setActionBanner({ ok: false, text: parsed.summary, detail: parsed.detail });
-      setShowBannerDetail(false);
-    }
   };
 
-  const handleSaveEditedYaml = async () => {
-    const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(clusterId)}/resources`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ yamlText: editYaml }),
+  const handleSaveEditedYaml = () => {
+    const targetName = inspected?.metadata?.name || 'resource';
+    setPendingConfirm({
+      title: `Update ${inspected?.kind || 'Resource'}`,
+      description: `Apply YAML changes to ${inspected?.kind || 'Resource'}/${targetName} in the live cluster?`,
+      confirmLabel: 'Update Resource',
+      danger: false,
+      onExecute: async (auditReason) => {
+        const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(clusterId)}/resources`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ yamlText: editYaml, auditReason }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          setActionBanner({ ok: true, text: 'Updated resource in cluster.' });
+          setShowBannerDetail(false);
+          setInspected(null);
+          await loadSnapshot();
+        } else {
+          const parsed = formatK8sError(data.error || 'Update failed');
+          setActionBanner({ ok: false, text: parsed.summary, detail: parsed.detail });
+          setShowBannerDetail(false);
+        }
+      },
     });
-    const data = await res.json();
-    if (res.ok) {
-      setActionBanner({ ok: true, text: 'Updated resource in cluster.' });
-      setShowBannerDetail(false);
-      setInspected(null);
-      await loadSnapshot();
-    } else {
-      const parsed = formatK8sError(data.error || 'Update failed');
-      setActionBanner({ ok: false, text: parsed.summary, detail: parsed.detail });
-      setShowBannerDetail(false);
-    }
   };
 
   const handleCreateResourceYaml = async () => {
@@ -254,28 +299,36 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
     }
   };
 
-  const handleClusterAction = async (payload: {
+  const handleClusterAction = (payload: {
     action: 'cordon' | 'uncordon' | 'restart-deployment' | 'pause-deployment' | 'resume-deployment' | 'scale-deployment';
     targetKind: string;
     targetName: string;
     namespace?: string;
     replicas?: number;
   }) => {
-    const res = await fetch('/api/kubeview/actions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clusterId, ...payload }),
+    setPendingConfirm({
+      title: `Confirm ${payload.action}`,
+      description: `Execute "${payload.action}" on ${payload.targetKind}/${payload.namespace ? `${payload.namespace}/` : ''}${payload.targetName}?`,
+      confirmLabel: 'Execute Action',
+      danger: payload.action === 'cordon',
+      onExecute: async (auditReason) => {
+        const res = await fetch('/api/kubeview/actions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clusterId, ...payload, auditReason }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          setActionBanner({ ok: true, text: data.message });
+          setShowBannerDetail(false);
+          await loadSnapshot();
+        } else {
+          const parsed = formatK8sError(data.error || 'Action failed');
+          setActionBanner({ ok: false, text: parsed.summary, detail: parsed.detail });
+          setShowBannerDetail(false);
+        }
+      },
     });
-    const data = await res.json();
-    if (res.ok) {
-      setActionBanner({ ok: true, text: data.message });
-      setShowBannerDetail(false);
-      await loadSnapshot();
-    } else {
-      const parsed = formatK8sError(data.error || 'Action failed');
-      setActionBanner({ ok: false, text: parsed.summary, detail: parsed.detail });
-      setShowBannerDetail(false);
-    }
   };
 
   const handleAddNode = async () => {
@@ -386,7 +439,33 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
       {/* Explorer Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-[#E9ECEF]">
         <div className="flex flex-wrap items-center gap-2">
-          {tabs.map((t) => {
+          {/* 3-Perspective View Switcher: Visual (Default) | Admin | Developer */}
+          <div className="flex items-center rounded-xl border border-[#DEE2E6] bg-[#F8F9FA] p-0.5 mr-2">
+            {(
+              [
+                { id: 'visual', label: 'Visual', icon: LayoutGrid },
+                { id: 'admin', label: 'Admin', icon: Table2 },
+                { id: 'developer', label: 'Developer', icon: Code2 },
+              ] as const
+            ).map((vm) => {
+              const Icon = vm.icon;
+              return (
+                <button
+                  key={vm.id}
+                  onClick={() => setViewMode(vm.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+                    viewMode === vm.id
+                      ? 'bg-[#0D6EFD] text-white shadow-xs'
+                      : 'text-[#6C757D] hover:text-[#1A1A1A]'
+                  }`}
+                >
+                  <Icon size={13} /> {vm.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {viewMode === 'admin' && tabs.map((t) => {
             const Icon = t.icon;
             return (
               <button
@@ -515,8 +594,57 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
         </div>
       )}
 
-      {/* OVERVIEW TAB */}
-      {tab === 'overview' && (
+      {/* VISUAL VIEW (DEFAULT) */}
+      {viewMode === 'visual' && (
+        <ClusterVisualView
+          snapshot={snapshot}
+          selectedNs={selectedNs}
+          search={search}
+          onInspect={openInspector}
+          onInspectLogs={(pod) => {
+            openInspector(pod, 'Pod');
+            loadLogs(pod);
+          }}
+          onDelete={handleDeleteResource}
+          onAction={handleClusterAction}
+          onAddNode={handleAddNode}
+          addingNode={addingNode}
+        />
+      )}
+
+      {/* DEVELOPER VIEW (WHOLE-CLUSTER YAML / JSON + AI REVIEW & DIFF) */}
+      {viewMode === 'developer' && (
+        <ClusterDeveloperView
+          snapshot={snapshot}
+          selectedNs={selectedNs}
+          onApplyYaml={async (yamlText) => {
+            setPendingConfirm({
+              title: 'Apply Edited Cluster YAML',
+              description: 'Update the edited Kubernetes resource in the live cluster?',
+              confirmLabel: 'Apply Update',
+              danger: false,
+              onExecute: async (auditReason) => {
+                const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(clusterId)}/resources`, {
+                  method: 'PUT',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ yamlText, auditReason }),
+                });
+                const data = await res.json();
+                if (res.ok) {
+                  setActionBanner({ ok: true, text: 'Applied edited YAML to cluster.' });
+                  await loadSnapshot();
+                } else {
+                  const parsed = formatK8sError(data.error || 'Apply failed');
+                  setActionBanner({ ok: false, text: parsed.summary, detail: parsed.detail });
+                }
+              },
+            });
+          }}
+        />
+      )}
+
+      {/* ADMIN VIEW (TABLES & LISTS) */}
+      {viewMode === 'admin' && tab === 'overview' && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="p-5 bg-white rounded-2xl border border-[#E9ECEF]">
@@ -583,7 +711,7 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
       )}
 
       {/* NODES TAB */}
-      {tab === 'nodes' && (
+      {viewMode === 'admin' && tab === 'nodes' && (
         <div className="bg-white rounded-2xl border border-[#E9ECEF] overflow-x-auto">
           <div className="px-4 py-3 border-b border-[#E9ECEF] flex items-center justify-between">
             <span className="text-xs font-bold text-[#495057]">Cluster Nodes ({snapshot.nodes.length})</span>
@@ -666,7 +794,7 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
       )}
 
       {/* PODS TAB */}
-      {tab === 'pods' && (
+      {viewMode === 'admin' && tab === 'pods' && (
         <div className="bg-white rounded-2xl border border-[#E9ECEF] overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-[#F8F9FA] text-[#6C757D] border-b border-[#E9ECEF]">
@@ -739,7 +867,7 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
       )}
 
       {/* WORKLOADS TAB */}
-      {tab === 'workloads' && (
+      {viewMode === 'admin' && tab === 'workloads' && (
         <div className="bg-white rounded-2xl border border-[#E9ECEF] overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-[#F8F9FA] text-[#6C757D] border-b border-[#E9ECEF]">
@@ -862,7 +990,7 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
       )}
 
       {/* NETWORK TAB */}
-      {tab === 'network' && (
+      {viewMode === 'admin' && tab === 'network' && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-[#E9ECEF] overflow-x-auto">
             <h4 className="px-4 py-3 font-bold text-xs uppercase tracking-wider text-[#6C757D] border-b border-[#E9ECEF]">
@@ -935,7 +1063,7 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
       )}
 
       {/* STORAGE & CONFIG TAB */}
-      {tab === 'storage' && (
+      {viewMode === 'admin' && tab === 'storage' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="bg-white rounded-2xl border border-[#E9ECEF] overflow-x-auto">
             <h4 className="px-4 py-3 font-bold text-xs uppercase tracking-wider text-[#6C757D] border-b border-[#E9ECEF]">
@@ -1006,7 +1134,7 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
       )}
 
       {/* NAMESPACES TAB */}
-      {tab === 'namespaces' && (
+      {viewMode === 'admin' && tab === 'namespaces' && (
         <div className="bg-white rounded-2xl border border-[#E9ECEF] overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-[#F8F9FA] text-[#6C757D] border-b border-[#E9ECEF]">
@@ -1036,7 +1164,7 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
       )}
 
       {/* EVENTS TAB */}
-      {tab === 'events' && (
+      {viewMode === 'admin' && tab === 'events' && (
         <div className="bg-white rounded-2xl border border-[#E9ECEF] overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-[#F8F9FA] text-[#6C757D] border-b border-[#E9ECEF]">
@@ -1204,6 +1332,19 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
           </div>
         </div>
       )}
+      <AuditConfirmModal
+        open={Boolean(pendingConfirm)}
+        title={pendingConfirm?.title || ''}
+        description={pendingConfirm?.description || ''}
+        confirmLabel={pendingConfirm?.confirmLabel}
+        danger={pendingConfirm?.danger}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={async (reason) => {
+          const fn = pendingConfirm?.onExecute;
+          setPendingConfirm(null);
+          if (fn) await fn(reason);
+        }}
+      />
     </div>
   );
 };

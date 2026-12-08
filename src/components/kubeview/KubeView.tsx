@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { ConnectClusterModal } from './ConnectClusterModal';
 import { ClusterExplorer } from './ClusterExplorer';
+import { AuditConfirmModal } from './AuditConfirmModal';
 import {
   ClusterContext,
   DiagnosticScanPayload,
@@ -119,6 +120,13 @@ export const KubeView: React.FC = () => {
     error?: string;
   } | null>(null);
   const [fixApplyStatus, setFixApplyStatus] = React.useState<string | null>(null);
+  const [fixAuditReason, setFixAuditReason] = React.useState('');
+  const [pendingKubeViewConfirm, setPendingKubeViewConfirm] = React.useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    onExecute: (reason: string) => Promise<void>;
+  } | null>(null);
   const [savedReports, setSavedReports] = React.useState<
     Array<{
       reportId: string;
@@ -174,9 +182,20 @@ export const KubeView: React.FC = () => {
     }
   };
 
-  const handleDeleteReport = async (reportId: string) => {
-    await fetch(`/api/kubeview/reports/${encodeURIComponent(reportId)}`, { method: 'DELETE' });
-    await loadReports();
+  const handleDeleteReport = (reportId: string) => {
+    setPendingKubeViewConfirm({
+      title: 'Delete Saved Report',
+      description: `Delete stored diagnostic report ${reportId}?`,
+      confirmLabel: 'Delete Report',
+      onExecute: async (auditReason) => {
+        await fetch(`/api/kubeview/reports/${encodeURIComponent(reportId)}`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ auditReason }),
+        });
+        await loadReports();
+      },
+    });
   };
 
   const handleToggleIgnore = async (findingId: string) => {
@@ -241,7 +260,7 @@ export const KubeView: React.FC = () => {
   };
 
   const handleApproveAndApplyFix = async () => {
-    if (!activeClusterId || !fixModal) return;
+    if (!activeClusterId || !fixModal || !fixAuditReason.trim()) return;
     setApplyingFix(true);
     try {
       const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(activeClusterId)}/apply-fix`, {
@@ -253,6 +272,7 @@ export const KubeView: React.FC = () => {
           name: fixModal.name,
           patchYaml: fixModal.patchYaml,
           approved: true,
+          auditReason: fixAuditReason.trim(),
         }),
       });
       const data = await res.json();
@@ -262,6 +282,7 @@ export const KubeView: React.FC = () => {
       }
       setFixApplyStatus(data.message);
       setFixModal(null);
+      setFixAuditReason('');
       await handleRunScan();
     } finally {
       setApplyingFix(false);
@@ -356,17 +377,26 @@ export const KubeView: React.FC = () => {
     }
   };
 
-  const handleDisconnectCluster = async (id: string) => {
-    const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
+  const handleDisconnectCluster = (id: string) => {
+    setPendingKubeViewConfirm({
+      title: 'Disconnect Cluster',
+      description: `Remove cluster context "${id}" and its vaulted credentials?`,
+      confirmLabel: 'Disconnect',
+      onExecute: async (auditReason) => {
+        const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ auditReason }),
+        });
+        const data = await res.json();
+        if (data.clusters) {
+          setClusters(data.clusters);
+          if (activeClusterId === id) {
+            setActiveClusterId(data.clusters[0]?.id || '');
+          }
+        }
+      },
     });
-    const data = await res.json();
-    if (data.clusters) {
-      setClusters(data.clusters);
-      if (activeClusterId === id) {
-        setActiveClusterId(data.clusters[0]?.id || '');
-      }
-    }
   };
 
   const handleDownloadDump = () => {
@@ -379,6 +409,23 @@ export const KubeView: React.FC = () => {
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const loadTopology = React.useCallback(async () => {
+    const res = await fetch('/api/kubeview/topology', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(
+        scanSourceMode === 'live' && activeClusterId
+          ? { clusterId: activeClusterId }
+          : { yamlText: manifestYaml }
+      ),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setNodes(data.topology?.nodes || []);
+      setEdges(data.topology?.edges || []);
+    }
+  }, [activeClusterId, manifestYaml, scanSourceMode]);
 
   const loadAudit = async () => {
     const res = await fetch('/api/kubeview/audit');
@@ -542,6 +589,7 @@ export const KubeView: React.FC = () => {
                   setActiveTab(t.id);
                   if (t.id === 'audit') loadAudit();
                   if (t.id === 'reports') loadReports();
+                  if (t.id === 'topology' && nodes.length === 0) loadTopology();
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 ${
                   activeTab === t.id
@@ -1024,9 +1072,41 @@ export const KubeView: React.FC = () => {
 
       {activeTab === 'topology' && (
         <div className="p-6 bg-white rounded-2xl border border-[#E9ECEF] space-y-4">
-          <h3 className="font-bold text-lg">
-            App-Centric Resource Map ({nodes.length} nodes, {edges.length} edges)
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-bold text-lg">
+                App-Centric Relational Topology ({nodes.length} nodes, {edges.length} edges)
+              </h3>
+              <p className="text-xs text-[#6C757D]">
+                Traces end-to-end links (Ingress → Service → Workload → ConfigMap/PVC) and highlights cross-manifest breaks.
+              </p>
+            </div>
+            <button
+              onClick={loadTopology}
+              className="px-3 py-1.5 rounded-xl border border-[#DEE2E6] bg-[#F8F9FA] text-xs font-semibold"
+            >
+              Refresh Topology
+            </button>
+          </div>
+
+          {edges.length > 0 && (
+            <div className="p-3 rounded-xl bg-[#F8F9FA] border border-[#E9ECEF] space-y-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#6C757D]">
+                Detected Resource Relationships ({edges.length})
+              </p>
+              <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
+                {edges.map((e, i) => (
+                  <span
+                    key={`${e.from}-${e.to}-${i}`}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-[#DEE2E6] font-mono text-[11px]"
+                  >
+                    {e.from} <strong className="text-[#0D6EFD]">—{e.relation}→</strong> {e.to}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {nodes.map((n) => (
               <div
@@ -1058,7 +1138,12 @@ export const KubeView: React.FC = () => {
       {activeTab === 'editor' && (
         <div className="p-6 bg-white rounded-2xl border border-[#E9ECEF] space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="font-bold text-lg">Manifest Editor &amp; Server-Side Dry-Run</h3>
+            <div>
+              <h3 className="font-bold text-lg">Manifest Editor &amp; Server-Side Dry-Run</h3>
+              <p className="text-xs text-[#6C757D]">
+                Pre-flight sandbox: validates YAML against the Kubernetes API (?dryRun=All) and admission webhooks without mutating the cluster.
+              </p>
+            </div>
             <button
               onClick={handleDryRun}
               className="px-4 py-2 rounded-xl bg-[#0D6EFD] text-white text-xs font-semibold flex items-center gap-1.5"
@@ -1142,16 +1227,28 @@ export const KubeView: React.FC = () => {
               />
             </div>
 
+            <div className="space-y-1">
+              <label className="block text-xs font-bold text-[#495057]">
+                Audit Reason <span className="text-red-500">*</span>
+              </label>
+              <input
+                value={fixAuditReason}
+                onChange={(e) => setFixAuditReason(e.target.value)}
+                placeholder="Enter reason for applying this fix (recorded in audit log)..."
+                className="w-full px-3 py-2 text-xs rounded-xl border border-[#DEE2E6] bg-[#F8F9FA]"
+              />
+            </div>
+
             <div className="flex justify-end gap-2">
               <button
-                onClick={() => setFixModal(null)}
+                onClick={() => { setFixModal(null); setFixAuditReason(''); }}
                 className="px-4 py-2 rounded-xl border border-[#DEE2E6] text-xs font-semibold"
               >
                 Reject / Cancel
               </button>
               <button
                 onClick={handleApproveAndApplyFix}
-                disabled={applyingFix}
+                disabled={applyingFix || !fixAuditReason.trim()}
                 className="px-4 py-2 rounded-xl bg-[#0D6EFD] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
               >
                 <CheckCircle2 size={14} /> {applyingFix ? 'Applying...' : 'Approve & Apply to Cluster'}
@@ -1160,6 +1257,20 @@ export const KubeView: React.FC = () => {
           </div>
         </div>
       )}
+
+      <AuditConfirmModal
+        open={Boolean(pendingKubeViewConfirm)}
+        title={pendingKubeViewConfirm?.title || ''}
+        description={pendingKubeViewConfirm?.description || ''}
+        confirmLabel={pendingKubeViewConfirm?.confirmLabel}
+        danger
+        onCancel={() => setPendingKubeViewConfirm(null)}
+        onConfirm={async (reason) => {
+          const fn = pendingKubeViewConfirm?.onExecute;
+          setPendingKubeViewConfirm(null);
+          if (fn) await fn(reason);
+        }}
+      />
     </motion.div>
   );
 };

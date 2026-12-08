@@ -1,9 +1,9 @@
 {
   "cluster-token-kubeconfig-kind-dev": {
-    "iv": "a48191e9d19b0c208945605f",
-    "authTag": "935b95c1f58de1ace47ef3e948cb09c4",
-    "ciphertext": "a61e5483e78f555bd4f1ca57284b9703bf",
-    "updatedAt": "2026-12-08T11:19:55.109Z"
+    "iv": "ba64e574b01469c8cc8d95d5",
+    "authTag": "8dbaf2f7565e6ea1d561c44911130e2a",
+    "ciphertext": "ac3dd61158df8942f60f53a9e15b51115d",
+    "updatedAt": "2026-12-08T11:39:45.048Z"
   },
   "cluster-mtls-kubeconfig-k3d-kttm-engine": {
     "iv": "e7025a5844680861551c4261",

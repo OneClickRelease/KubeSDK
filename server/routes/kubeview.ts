@@ -149,12 +149,12 @@ router.put('/kubeview/clusters/:id/resources', async (req, res) => {
   const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
   if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
 
-  const { yamlText } = req.body as { yamlText?: string };
+  const { yamlText, auditReason } = req.body as { yamlText?: string; auditReason?: string };
   if (!yamlText) return res.status(400).json({ error: 'yamlText is required' });
 
   try {
     const updated = await applyResourceYaml(cluster, yamlText, 'update');
-    defaultAuditLog.record('cluster.resource.update', { clusterId: cluster.id });
+    defaultAuditLog.record('cluster.resource.update', { clusterId: cluster.id, reason: auditReason || 'user-update' });
     res.json({ ok: true, resource: updated });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update resource' });
@@ -165,10 +165,11 @@ router.delete('/kubeview/clusters/:id/resources', async (req, res) => {
   const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
   if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
 
-  const { kind, namespace, name } = req.body as {
+  const { kind, namespace, name, auditReason } = req.body as {
     kind?: string;
     namespace?: string;
     name?: string;
+    auditReason?: string;
   };
   if (!kind || !name) return res.status(400).json({ error: 'kind and name are required' });
 
@@ -179,6 +180,7 @@ router.delete('/kubeview/clusters/:id/resources', async (req, res) => {
       kind,
       namespace: namespace || 'cluster',
       name,
+      reason: auditReason || 'user-delete',
     });
     res.json({ ok: true, result });
   } catch (err) {
@@ -257,12 +259,13 @@ router.post('/kubeview/clusters/:id/propose-fix', async (req, res) => {
 });
 
 router.post('/kubeview/clusters/:id/apply-fix', async (req, res) => {
-  const { kind, namespace = 'default', name, patchYaml, approved } = req.body as {
+  const { kind, namespace = 'default', name, patchYaml, approved, auditReason } = req.body as {
     kind?: string;
     namespace?: string;
     name?: string;
     patchYaml?: string;
     approved?: boolean;
+    auditReason?: string;
   };
 
   if (approved !== true) {
@@ -286,6 +289,7 @@ router.post('/kubeview/clusters/:id/apply-fix', async (req, res) => {
       kind,
       namespace,
       name,
+      reason: auditReason || 'user-approved-fix',
     });
     res.json({ ok: true, message: `Approved fix applied to ${kind}/${namespace}/${name}.` });
   } catch (err) {
@@ -373,13 +377,29 @@ router.post('/kubeview/clusters/in-cluster', (_req, res) => {
 });
 
 router.delete('/kubeview/clusters/:id', (req, res) => {
+  const { auditReason } = (req.body || {}) as { auditReason?: string };
   const clusters = defaultClusterRegistry.remove(req.params.id);
+  defaultAuditLog.record('cluster.disconnect', { clusterId: req.params.id, reason: auditReason || 'user-initiated' });
   res.json({ clusters });
 });
 
-router.post('/kubeview/topology', (req, res) => {
-  const { yamlText, resources } = req.body as { yamlText?: string; resources?: K8sResource[] };
-  const parsedResources = yamlText ? parseManifestsYaml(yamlText) : resources || [];
+router.post('/kubeview/topology', async (req, res) => {
+  const { yamlText, resources, clusterId } = req.body as {
+    yamlText?: string;
+    resources?: K8sResource[];
+    clusterId?: string;
+  };
+  let parsedResources: K8sResource[] = [];
+  if (yamlText) {
+    parsedResources = parseManifestsYaml(yamlText);
+  } else if (resources && resources.length > 0) {
+    parsedResources = resources;
+  } else if (clusterId) {
+    const cluster = defaultClusterRegistry.list().find((c) => c.id === clusterId);
+    if (cluster) {
+      parsedResources = await fetchLiveClusterResources(cluster);
+    }
+  }
   const topology = buildTopologyAndValidate(parsedResources);
   res.json({ topology, resourceCount: parsedResources.length });
 });
@@ -486,7 +506,7 @@ router.post('/kubeview/dry-run', async (req, res) => {
 });
 
 router.post('/kubeview/actions', async (req, res) => {
-  const { clusterId, action, targetKind = 'Deployment', targetName, namespace = 'default', replicas } = req.body as {
+  const { clusterId, action, targetKind = 'Deployment', targetName, namespace = 'default', replicas, auditReason } = req.body as {
     clusterId?: string;
     action?:
       | 'cordon'
@@ -499,6 +519,7 @@ router.post('/kubeview/actions', async (req, res) => {
     targetName?: string;
     namespace?: string;
     replicas?: number;
+    auditReason?: string;
   };
   if (!action || !targetName) return res.status(400).json({ error: 'action and targetName are required' });
 
@@ -538,6 +559,7 @@ router.post('/kubeview/actions', async (req, res) => {
       targetName,
       namespace,
       replicas,
+      reason: auditReason || 'user-action',
     });
 
     res.json({
@@ -587,9 +609,10 @@ router.get('/kubeview/reports/:id/download', (req, res) => {
 });
 
 router.delete('/kubeview/reports/:id', (req, res) => {
+  const { auditReason } = (req.body || {}) as { auditReason?: string };
   const deleted = defaultReportStore.delete(req.params.id);
   if (!deleted) return res.status(404).json({ error: 'Report not found' });
-  defaultAuditLog.record('report.delete', { reportId: req.params.id });
+  defaultAuditLog.record('report.delete', { reportId: req.params.id, reason: auditReason || 'user-delete' });
   res.json({ ok: true });
 });
 

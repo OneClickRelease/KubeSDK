@@ -1,5 +1,23 @@
 [
   {
+    "version": "v47",
+    "versionNumber": 47,
+    "timestamp": "2026-12-08T11:39:44.787Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v47_2026-12-08T11-39-44-787Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v46",
+    "versionNumber": 46,
+    "timestamp": "2026-12-08T11:36:17.523Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v46_2026-12-08T11-36-17-523Z.yaml",
+    "size": 151
+  },
+  {
     "version": "v45",
     "versionNumber": 45,
     "timestamp": "2026-12-08T11:19:55.178Z",

@@ -1,5 +1,365 @@
 [
   {
+    "version": "v937",
+    "versionNumber": 937,
+    "timestamp": "2026-12-08T11:39:44.885Z",
+    "action": "Catalog updated: Deleted layer: Test Layer 1796729984793 Updated (testlayer_1796729984793)",
+    "author": "System",
+    "filename": "v937_2026-12-08T11-39-44-885Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v936",
+    "versionNumber": 936,
+    "timestamp": "2026-12-08T11:39:44.880Z",
+    "action": "Deleted layer: Test Layer 1796729984793 Updated (testlayer_1796729984793)",
+    "author": "User",
+    "filename": "v936_2026-12-08T11-39-44-880Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v935",
+    "versionNumber": 935,
+    "timestamp": "2026-12-08T11:39:44.874Z",
+    "action": "Catalog updated: Deleted sub-layer Test SubLayer 1796729984793 Renamed from Test Layer 1796729984793 Updated",
+    "author": "System",
+    "filename": "v935_2026-12-08T11-39-44-874Z.yaml",
+    "size": 6738
+  },
+  {
+    "version": "v934",
+    "versionNumber": 934,
+    "timestamp": "2026-12-08T11:39:44.869Z",
+    "action": "Deleted sub-layer Test SubLayer 1796729984793 Renamed from Test Layer 1796729984793 Updated",
+    "author": "User",
+    "filename": "v934_2026-12-08T11-39-44-869Z.yaml",
+    "size": 6738
+  },
+  {
+    "version": "v933",
+    "versionNumber": 933,
+    "timestamp": "2026-12-08T11:39:44.854Z",
+    "action": "Catalog updated: Reordered capability layers and sublayers",
+    "author": "System",
+    "filename": "v933_2026-12-08T11-39-44-854Z.yaml",
+    "size": 7012
+  },
+  {
+    "version": "v932",
+    "versionNumber": 932,
+    "timestamp": "2026-12-08T11:39:44.851Z",
+    "action": "Reordered capability layers and sublayers",
+    "author": "User",
+    "filename": "v932_2026-12-08T11-39-44-851Z.yaml",
+    "size": 7012
+  },
+  {
+    "version": "v931",
+    "versionNumber": 931,
+    "timestamp": "2026-12-08T11:39:44.848Z",
+    "action": "Catalog updated: Updated sub-layer Test SubLayer 1796729984793 Renamed under Test Layer 1796729984793 Updated",
+    "author": "System",
+    "filename": "v931_2026-12-08T11-39-44-848Z.yaml",
+    "size": 7012
+  },
+  {
+    "version": "v930",
+    "versionNumber": 930,
+    "timestamp": "2026-12-08T11:39:44.846Z",
+    "action": "Updated sub-layer Test SubLayer 1796729984793 Renamed under Test Layer 1796729984793 Updated",
+    "author": "User",
+    "filename": "v930_2026-12-08T11-39-44-846Z.yaml",
+    "size": 7012
+  },
+  {
+    "version": "v929",
+    "versionNumber": 929,
+    "timestamp": "2026-12-08T11:39:44.837Z",
+    "action": "Catalog updated: Added sub-layer Test SubLayer 1796729984793 to Test Layer 1796729984793 Updated",
+    "author": "System",
+    "filename": "v929_2026-12-08T11-39-44-837Z.yaml",
+    "size": 7008
+  },
+  {
+    "version": "v928",
+    "versionNumber": 928,
+    "timestamp": "2026-12-08T11:39:44.836Z",
+    "action": "Added sub-layer Test SubLayer 1796729984793 to Test Layer 1796729984793 Updated",
+    "author": "User",
+    "filename": "v928_2026-12-08T11-39-44-836Z.yaml",
+    "size": 7008
+  },
+  {
+    "version": "v927",
+    "versionNumber": 927,
+    "timestamp": "2026-12-08T11:39:44.828Z",
+    "action": "Catalog updated: Updated layer: Test Layer 1796729984793 Updated",
+    "author": "System",
+    "filename": "v927_2026-12-08T11-39-44-828Z.yaml",
+    "size": 6738
+  },
+  {
+    "version": "v926",
+    "versionNumber": 926,
+    "timestamp": "2026-12-08T11:39:44.826Z",
+    "action": "Updated layer: Test Layer 1796729984793 Updated",
+    "author": "User",
+    "filename": "v926_2026-12-08T11-39-44-826Z.yaml",
+    "size": 6738
+  },
+  {
+    "version": "v925",
+    "versionNumber": 925,
+    "timestamp": "2026-12-08T11:39:44.812Z",
+    "action": "Catalog updated: Created new layer: Test Layer 1796729984793",
+    "author": "System",
+    "filename": "v925_2026-12-08T11-39-44-812Z.yaml",
+    "size": 6749
+  },
+  {
+    "version": "v924",
+    "versionNumber": 924,
+    "timestamp": "2026-12-08T11:39:44.810Z",
+    "action": "Created new layer: Test Layer 1796729984793",
+    "author": "User",
+    "filename": "v924_2026-12-08T11-39-44-810Z.yaml",
+    "size": 6749
+  },
+  {
+    "version": "v923",
+    "versionNumber": 923,
+    "timestamp": "2026-12-08T11:39:44.789Z",
+    "action": "Catalog updated: Imported capabilities/import-test.yaml",
+    "author": "System",
+    "filename": "v923_2026-12-08T11-39-44-789Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v922",
+    "versionNumber": 922,
+    "timestamp": "2026-12-08T11:39:44.516Z",
+    "action": "Catalog updated: Deleted provider: VitestTestDB_1796729984470",
+    "author": "System",
+    "filename": "v922_2026-12-08T11-39-44-516Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v921",
+    "versionNumber": 921,
+    "timestamp": "2026-12-08T11:39:44.507Z",
+    "action": "Catalog updated: Deprecated provider: VitestTestDB_1796729984470 (Testing deprecation flow)",
+    "author": "System",
+    "filename": "v921_2026-12-08T11-39-44-507Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v920",
+    "versionNumber": 920,
+    "timestamp": "2026-12-08T11:39:44.499Z",
+    "action": "Catalog updated: Version bump for VitestTestDB_1796729984470 (1.0.1 -> 2.0.0)",
+    "author": "System",
+    "filename": "v920_2026-12-08T11-39-44-499Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v919",
+    "versionNumber": 919,
+    "timestamp": "2026-12-08T11:39:44.492Z",
+    "action": "Catalog updated: Updated provider VitestTestDB_1796729984470",
+    "author": "System",
+    "filename": "v919_2026-12-08T11-39-44-492Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v918",
+    "versionNumber": 918,
+    "timestamp": "2026-12-08T11:39:44.482Z",
+    "action": "Catalog updated: Added provider VitestTestDB_1796729984470",
+    "author": "System",
+    "filename": "v918_2026-12-08T11-39-44-482Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v917",
+    "versionNumber": 917,
+    "timestamp": "2026-12-08T11:36:17.590Z",
+    "action": "Catalog updated: Deleted layer: Test Layer 1796729777528 Updated (testlayer_1796729777528)",
+    "author": "System",
+    "filename": "v917_2026-12-08T11-36-17-590Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v916",
+    "versionNumber": 916,
+    "timestamp": "2026-12-08T11:36:17.588Z",
+    "action": "Deleted layer: Test Layer 1796729777528 Updated (testlayer_1796729777528)",
+    "author": "User",
+    "filename": "v916_2026-12-08T11-36-17-588Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v915",
+    "versionNumber": 915,
+    "timestamp": "2026-12-08T11:36:17.584Z",
+    "action": "Catalog updated: Deleted sub-layer Test SubLayer 1796729777528 Renamed from Test Layer 1796729777528 Updated",
+    "author": "System",
+    "filename": "v915_2026-12-08T11-36-17-584Z.yaml",
+    "size": 6738
+  },
+  {
+    "version": "v914",
+    "versionNumber": 914,
+    "timestamp": "2026-12-08T11:36:17.580Z",
+    "action": "Deleted sub-layer Test SubLayer 1796729777528 Renamed from Test Layer 1796729777528 Updated",
+    "author": "User",
+    "filename": "v914_2026-12-08T11-36-17-580Z.yaml",
+    "size": 6738
+  },
+  {
+    "version": "v913",
+    "versionNumber": 913,
+    "timestamp": "2026-12-08T11:36:17.577Z",
+    "action": "Catalog updated: Reordered capability layers and sublayers",
+    "author": "System",
+    "filename": "v913_2026-12-08T11-36-17-577Z.yaml",
+    "size": 7012
+  },
+  {
+    "version": "v912",
+    "versionNumber": 912,
+    "timestamp": "2026-12-08T11:36:17.573Z",
+    "action": "Reordered capability layers and sublayers",
+    "author": "User",
+    "filename": "v912_2026-12-08T11-36-17-573Z.yaml",
+    "size": 7012
+  },
+  {
+    "version": "v911",
+    "versionNumber": 911,
+    "timestamp": "2026-12-08T11:36:17.566Z",
+    "action": "Catalog updated: Updated sub-layer Test SubLayer 1796729777528 Renamed under Test Layer 1796729777528 Updated",
+    "author": "System",
+    "filename": "v911_2026-12-08T11-36-17-566Z.yaml",
+    "size": 7012
+  },
+  {
+    "version": "v910",
+    "versionNumber": 910,
+    "timestamp": "2026-12-08T11:36:17.564Z",
+    "action": "Updated sub-layer Test SubLayer 1796729777528 Renamed under Test Layer 1796729777528 Updated",
+    "author": "User",
+    "filename": "v910_2026-12-08T11-36-17-564Z.yaml",
+    "size": 7012
+  },
+  {
+    "version": "v909",
+    "versionNumber": 909,
+    "timestamp": "2026-12-08T11:36:17.561Z",
+    "action": "Catalog updated: Added sub-layer Test SubLayer 1796729777528 to Test Layer 1796729777528 Updated",
+    "author": "System",
+    "filename": "v909_2026-12-08T11-36-17-561Z.yaml",
+    "size": 7008
+  },
+  {
+    "version": "v908",
+    "versionNumber": 908,
+    "timestamp": "2026-12-08T11:36:17.559Z",
+    "action": "Added sub-layer Test SubLayer 1796729777528 to Test Layer 1796729777528 Updated",
+    "author": "User",
+    "filename": "v908_2026-12-08T11-36-17-559Z.yaml",
+    "size": 7008
+  },
+  {
+    "version": "v907",
+    "versionNumber": 907,
+    "timestamp": "2026-12-08T11:36:17.555Z",
+    "action": "Catalog updated: Updated layer: Test Layer 1796729777528 Updated",
+    "author": "System",
+    "filename": "v907_2026-12-08T11-36-17-555Z.yaml",
+    "size": 6738
+  },
+  {
+    "version": "v906",
+    "versionNumber": 906,
+    "timestamp": "2026-12-08T11:36:17.553Z",
+    "action": "Updated layer: Test Layer 1796729777528 Updated",
+    "author": "User",
+    "filename": "v906_2026-12-08T11-36-17-553Z.yaml",
+    "size": 6738
+  },
+  {
+    "version": "v905",
+    "versionNumber": 905,
+    "timestamp": "2026-12-08T11:36:17.548Z",
+    "action": "Catalog updated: Created new layer: Test Layer 1796729777528",
+    "author": "System",
+    "filename": "v905_2026-12-08T11-36-17-548Z.yaml",
+    "size": 6749
+  },
+  {
+    "version": "v904",
+    "versionNumber": 904,
+    "timestamp": "2026-12-08T11:36:17.547Z",
+    "action": "Created new layer: Test Layer 1796729777528",
+    "author": "User",
+    "filename": "v904_2026-12-08T11-36-17-547Z.yaml",
+    "size": 6749
+  },
+  {
+    "version": "v903",
+    "versionNumber": 903,
+    "timestamp": "2026-12-08T11:36:17.525Z",
+    "action": "Catalog updated: Imported capabilities/import-test.yaml",
+    "author": "System",
+    "filename": "v903_2026-12-08T11-36-17-525Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v902",
+    "versionNumber": 902,
+    "timestamp": "2026-12-08T11:36:17.258Z",
+    "action": "Catalog updated: Deleted provider: VitestTestDB_1796729777210",
+    "author": "System",
+    "filename": "v902_2026-12-08T11-36-17-258Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v901",
+    "versionNumber": 901,
+    "timestamp": "2026-12-08T11:36:17.254Z",
+    "action": "Catalog updated: Deprecated provider: VitestTestDB_1796729777210 (Testing deprecation flow)",
+    "author": "System",
+    "filename": "v901_2026-12-08T11-36-17-254Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v900",
+    "versionNumber": 900,
+    "timestamp": "2026-12-08T11:36:17.249Z",
+    "action": "Catalog updated: Version bump for VitestTestDB_1796729777210 (1.0.1 -> 2.0.0)",
+    "author": "System",
+    "filename": "v900_2026-12-08T11-36-17-249Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v899",
+    "versionNumber": 899,
+    "timestamp": "2026-12-08T11:36:17.241Z",
+    "action": "Catalog updated: Updated provider VitestTestDB_1796729777210",
+    "author": "System",
+    "filename": "v899_2026-12-08T11-36-17-241Z.yaml",
+    "size": 6571
+  },
+  {
+    "version": "v898",
+    "versionNumber": 898,
+    "timestamp": "2026-12-08T11:36:17.233Z",
+    "action": "Catalog updated: Added provider VitestTestDB_1796729777210",
+    "author": "System",
+    "filename": "v898_2026-12-08T11-36-17-233Z.yaml",
+    "size": 6571
+  },
+  {
     "version": "v897",
     "versionNumber": 897,
     "timestamp": "2026-12-08T11:19:55.230Z",
