@@ -5,9 +5,19 @@ import { ClusterContext, CloudProviderType, AnalyzerId } from '../../src/types/a
 import {
   defaultClusterRegistry,
   parseKubeconfigYaml,
+  discoverLocalKubeconfig,
+  importLocalKubeconfigContexts,
   detectInClusterContext,
   createCloudAutodiscoveryContext,
   executeRbacK8sRequest,
+  probeClusterHealth,
+  fetchLiveClusterResources,
+  fetchClusterSnapshot,
+  fetchPodLogs,
+  applyResourceYaml,
+  deleteClusterResource,
+  patchClusterResource,
+  addK3dAgentNodes,
 } from '../services/kubeClient';
 import { defaultVault } from '../services/vault';
 import { defaultConfigStore } from '../services/configStore';
@@ -22,14 +32,205 @@ router.get('/kubeview/clusters', (_req, res) => {
   res.json({ clusters: defaultClusterRegistry.list() });
 });
 
-router.post('/kubeview/clusters/kubeconfig', (req, res) => {
+router.get('/kubeview/clusters/discover-local', (_req, res) => {
+  const discovered = discoverLocalKubeconfig();
+  res.json(discovered);
+});
+
+router.post('/kubeview/clusters/import-local', async (req, res) => {
+  const { contextNames } = req.body as { contextNames?: string[] };
+  const added = importLocalKubeconfigContexts(contextNames);
+  const probedAdded: ClusterContext[] = [];
+  for (const ctx of added) {
+    const probe = await probeClusterHealth(ctx);
+    const updated: ClusterContext = {
+      ...ctx,
+      connected: probe.reachable,
+      latencyMs: probe.latencyMs,
+      k8sVersion: probe.k8sVersion,
+      nodeCount: probe.nodeCount,
+      namespaceCount: probe.namespaceCount,
+      namespaces: probe.namespaces || ctx.namespaces,
+      lastError: probe.error,
+      lastCheckedAt: new Date().toISOString(),
+    };
+    defaultClusterRegistry.upsert(updated);
+    probedAdded.push(updated);
+  }
+  defaultAuditLog.record('cluster.ingest.local_kubeconfig', {
+    count: probedAdded.length,
+    contexts: probedAdded.map((c) => c.name),
+  });
+  res.json({ clusters: defaultClusterRegistry.list(), added: probedAdded });
+});
+
+router.post('/kubeview/clusters/preview-kubeconfig', (req, res) => {
+  const { kubeconfigYaml } = req.body as { kubeconfigYaml?: string };
+  if (!kubeconfigYaml) return res.status(400).json({ error: 'kubeconfigYaml is required' });
+  try {
+    const contexts = parseKubeconfigYaml(kubeconfigYaml, false);
+    res.json({ contexts });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid kubeconfig' });
+  }
+});
+
+router.post('/kubeview/clusters/:id/probe', async (req, res) => {
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+
+  const probe = await probeClusterHealth(cluster);
+  const updated: ClusterContext = {
+    ...cluster,
+    connected: probe.reachable,
+    latencyMs: probe.latencyMs,
+    k8sVersion: probe.k8sVersion || cluster.k8sVersion,
+    nodeCount: probe.nodeCount ?? cluster.nodeCount,
+    namespaceCount: probe.namespaceCount ?? cluster.namespaceCount,
+    namespaces: probe.namespaces || cluster.namespaces,
+    lastError: probe.error,
+    lastCheckedAt: new Date().toISOString(),
+  };
+  const clusters = defaultClusterRegistry.upsert(updated);
+  defaultAuditLog.record('cluster.probe', {
+    clusterId: cluster.id,
+    reachable: probe.reachable,
+    latencyMs: probe.latencyMs,
+  });
+  res.json({ probe, cluster: updated, clusters });
+});
+
+router.get('/kubeview/clusters/:id/snapshot', async (req, res) => {
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+
+  const namespace = typeof req.query.namespace === 'string' ? req.query.namespace : undefined;
+  const snapshot = await fetchClusterSnapshot(cluster, namespace);
+  res.json({ snapshot });
+});
+
+router.get('/kubeview/clusters/:id/pod-logs', async (req, res) => {
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+
+  const namespace = String(req.query.namespace || 'default');
+  const pod = String(req.query.pod || '');
+  const container = typeof req.query.container === 'string' ? req.query.container : undefined;
+  if (!pod) return res.status(400).json({ error: 'pod query parameter is required' });
+
+  try {
+    const logs = await fetchPodLogs(cluster, namespace, pod, container);
+    res.json({ logs });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to fetch pod logs' });
+  }
+});
+
+router.post('/kubeview/clusters/:id/resources', async (req, res) => {
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+
+  const { yamlText } = req.body as { yamlText?: string };
+  if (!yamlText) return res.status(400).json({ error: 'yamlText is required' });
+
+  try {
+    const created = await applyResourceYaml(cluster, yamlText, 'create');
+    defaultAuditLog.record('cluster.resource.create', { clusterId: cluster.id });
+    res.json({ ok: true, resource: created });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to create resource' });
+  }
+});
+
+router.put('/kubeview/clusters/:id/resources', async (req, res) => {
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+
+  const { yamlText } = req.body as { yamlText?: string };
+  if (!yamlText) return res.status(400).json({ error: 'yamlText is required' });
+
+  try {
+    const updated = await applyResourceYaml(cluster, yamlText, 'update');
+    defaultAuditLog.record('cluster.resource.update', { clusterId: cluster.id });
+    res.json({ ok: true, resource: updated });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update resource' });
+  }
+});
+
+router.delete('/kubeview/clusters/:id/resources', async (req, res) => {
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+
+  const { kind, namespace, name } = req.body as {
+    kind?: string;
+    namespace?: string;
+    name?: string;
+  };
+  if (!kind || !name) return res.status(400).json({ error: 'kind and name are required' });
+
+  try {
+    const result = await deleteClusterResource(cluster, kind, namespace, name);
+    defaultAuditLog.record('cluster.resource.delete', {
+      clusterId: cluster.id,
+      kind,
+      namespace: namespace || 'cluster',
+      name,
+    });
+    res.json({ ok: true, result });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to delete resource' });
+  }
+});
+
+router.post('/kubeview/clusters/:id/nodes/add', async (req, res) => {
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+
+  const { count = 1 } = req.body as { count?: number };
+  if (!cluster.name.startsWith('k3d-') && cluster.environment !== 'local') {
+    return res.status(400).json({
+      error: `Direct node provisioning is supported for local k3d clusters. For ${cluster.name}, use your cloud provider autoscaler or NodePool.`,
+    });
+  }
+
+  try {
+    const result = await addK3dAgentNodes(cluster.name, count);
+    defaultAuditLog.record('cluster.node.add', {
+      clusterId: cluster.id,
+      nodeName: result.nodeName,
+      count,
+    });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to add k3d node' });
+  }
+});
+
+router.post('/kubeview/clusters/kubeconfig', async (req, res) => {
   const { kubeconfigYaml } = req.body as { kubeconfigYaml?: string };
   if (!kubeconfigYaml) return res.status(400).json({ error: 'kubeconfigYaml is required' });
   try {
     const parsed = parseKubeconfigYaml(kubeconfigYaml);
-    for (const ctx of parsed) defaultClusterRegistry.upsert(ctx);
-    defaultAuditLog.record('cluster.ingest.kubeconfig', { count: parsed.length });
-    res.json({ clusters: defaultClusterRegistry.list(), added: parsed });
+    const probed: ClusterContext[] = [];
+    for (const ctx of parsed) {
+      const probe = await probeClusterHealth(ctx);
+      const updated: ClusterContext = {
+        ...ctx,
+        connected: probe.reachable,
+        latencyMs: probe.latencyMs,
+        k8sVersion: probe.k8sVersion,
+        nodeCount: probe.nodeCount,
+        namespaceCount: probe.namespaceCount,
+        namespaces: probe.namespaces || ctx.namespaces,
+        lastError: probe.error,
+        lastCheckedAt: new Date().toISOString(),
+      };
+      defaultClusterRegistry.upsert(updated);
+      probed.push(updated);
+    }
+    defaultAuditLog.record('cluster.ingest.kubeconfig', { count: probed.length });
+    res.json({ clusters: defaultClusterRegistry.list(), added: probed });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid kubeconfig' });
   }
@@ -99,6 +300,7 @@ router.post('/kubeview/topology', (req, res) => {
 
 router.post('/kubeview/scan', async (req, res) => {
   const {
+    clusterId,
     clusterName = 'local-manifests',
     clusterEnvironment = 'local',
     yamlText,
@@ -108,6 +310,7 @@ router.post('/kubeview/scan', async (req, res) => {
     enabledAnalyzers,
     enableAiEnrichment = false,
   } = req.body as {
+    clusterId?: string;
     clusterName?: string;
     clusterEnvironment?: 'local' | 'staging' | 'production';
     yamlText?: string;
@@ -119,7 +322,17 @@ router.post('/kubeview/scan', async (req, res) => {
   };
 
   try {
-    const parsedResources = yamlText ? parseManifestsYaml(yamlText) : resources || [];
+    let parsedResources: K8sResource[] = [];
+    if (yamlText) {
+      parsedResources = parseManifestsYaml(yamlText);
+    } else if (resources && resources.length > 0) {
+      parsedResources = resources;
+    } else if (clusterId) {
+      const cluster = defaultClusterRegistry.list().find((c) => c.id === clusterId);
+      if (cluster) {
+        parsedResources = await fetchLiveClusterResources(cluster, namespaceFilter?.[0]);
+      }
+    }
     const aiConfig = defaultConfigStore.load();
     const cacheKey = crypto
       .createHash('sha256')
@@ -180,27 +393,67 @@ router.post('/kubeview/dry-run', async (req, res) => {
 });
 
 router.post('/kubeview/actions', async (req, res) => {
-  const { clusterId, action, targetKind, targetName, namespace = 'default' } = req.body as {
+  const { clusterId, action, targetKind = 'Deployment', targetName, namespace = 'default', replicas } = req.body as {
     clusterId?: string;
-    action?: 'cordon' | 'uncordon' | 'restart-deployment' | 'pause-deployment';
+    action?:
+      | 'cordon'
+      | 'uncordon'
+      | 'restart-deployment'
+      | 'pause-deployment'
+      | 'resume-deployment'
+      | 'scale-deployment';
     targetKind?: string;
     targetName?: string;
     namespace?: string;
+    replicas?: number;
   };
   if (!action || !targetName) return res.status(400).json({ error: 'action and targetName are required' });
 
-  defaultAuditLog.record('workload.action', {
-    clusterId: clusterId || 'local',
-    action,
-    targetKind: targetKind || 'Deployment',
-    targetName,
-    namespace,
-  });
+  const cluster = clusterId ? defaultClusterRegistry.list().find((c) => c.id === clusterId) : undefined;
 
-  res.json({
-    ok: true,
-    message: `Action "${action}" recorded for ${targetKind || 'Deployment'}/${namespace}/${targetName}.`,
-  });
+  try {
+    if (cluster) {
+      if (action === 'cordon' || action === 'uncordon') {
+        await patchClusterResource(cluster, 'Node', undefined, targetName, {
+          spec: { unschedulable: action === 'cordon' },
+        });
+      } else if (action === 'restart-deployment') {
+        await patchClusterResource(cluster, targetKind, namespace, targetName, {
+          spec: {
+            template: {
+              metadata: {
+                annotations: { 'kubesdk.dev/restartedAt': new Date().toISOString() },
+              },
+            },
+          },
+        });
+      } else if (action === 'pause-deployment' || action === 'resume-deployment') {
+        await patchClusterResource(cluster, targetKind, namespace, targetName, {
+          spec: { paused: action === 'pause-deployment' },
+        });
+      } else if (action === 'scale-deployment' && typeof replicas === 'number') {
+        await patchClusterResource(cluster, targetKind, namespace, targetName, {
+          spec: { replicas: Math.max(0, Math.floor(replicas)) },
+        });
+      }
+    }
+
+    defaultAuditLog.record('workload.action', {
+      clusterId: clusterId || 'local',
+      action,
+      targetKind,
+      targetName,
+      namespace,
+      replicas,
+    });
+
+    res.json({
+      ok: true,
+      message: `Executed "${action}" on ${targetKind}/${namespace}/${targetName}.`,
+    });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Action failed' });
+  }
 });
 
 router.get('/kubeview/audit', (_req, res) => {

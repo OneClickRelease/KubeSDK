@@ -11,11 +11,17 @@ export interface ClusterContext {
   name: string;
   vector: ClusterIngestionVector;
   apiServerUrl: string;
+  authMethod?: 'token' | 'mtls' | 'exec-oidc' | 'in-cluster';
+  k8sVersion?: string;
+  latencyMs?: number;
+  nodeCount?: number;
+  namespaceCount?: number;
   cloudProvider?: CloudProviderType;
   region?: string;
   environment?: 'local' | 'staging' | 'production';
   namespaces?: string[];
   connected: boolean;
+  lastError?: string;
   lastCheckedAt?: string;
 }
 

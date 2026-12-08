@@ -7,7 +7,7 @@ import { generateYamlFromConfig } from './lib/yaml-utils';
 
 // Layout Components
 import { Sidebar } from './components/layout/Sidebar';
-import { AppFooter } from './components/layout/AppFooter';
+import { AppFooter, AppTheme } from './components/layout/AppFooter';
 import { HomeView } from './components/layout/HomeView';
 import { SettingsView } from './components/layout/SettingsView';
 import { HistoryView } from './components/layout/HistoryView';
@@ -63,6 +63,22 @@ export default function App() {
   const [healthStatus, setHealthStatus] = React.useState<Record<string, any>>({});
   const [wizardError, setWizardError] = React.useState<string | null>(null);
   const [selectedNoCodeApp, setSelectedNoCodeApp] = React.useState<string>('daily-ledger-etl');
+  const [theme, setTheme] = React.useState<AppTheme>(() => {
+    try {
+      return (localStorage.getItem('kubesdk_theme') as AppTheme) || 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  React.useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('kubesdk_theme', theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
   const [deploymentItems, setDeploymentItems] = React.useState<any[]>([]);
   const [isResetting, setIsResetting] = React.useState(false);
   const [resetLog, setResetLog] = React.useState<{ text: string; ok: boolean }[]>([]);
@@ -516,10 +532,10 @@ export default function App() {
           onResetSession={handleResetSession}
         />
 
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 min-w-0 overflow-y-auto">
           <div className={cn(
-            "mx-auto p-8 lg:p-12 transition-all duration-300 w-full",
-            activeMenu === 'define' && ['model', 'mapping', 'review', 'deployment', 'verification'].includes(visibleSteps[currentStep]?.id) ? "max-w-[1800px]" : "max-w-5xl"
+            "mx-auto px-4 sm:px-6 lg:px-8 py-6 transition-all duration-300 w-full",
+            activeMenu === 'home' ? "max-w-6xl" : "max-w-[1920px]"
           )}>
             <AnimatePresence mode="wait">
               {activeMenu === 'home' && <HomeView onStart={() => setActiveMenu('define')} />}
@@ -714,7 +730,7 @@ export default function App() {
         </main>
       </div>
 
-      <AppFooter onResetSession={handleResetSession} />
+      <AppFooter onResetSession={handleResetSession} theme={theme} setTheme={setTheme} />
     </div>
   );
 }

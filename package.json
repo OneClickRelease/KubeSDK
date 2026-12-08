@@ -8,7 +8,7 @@
   },
   "type": "module",
   "scripts": {
-    "dev": "tsx watch server.ts",
+    "dev": "tsx watch --ignore '.kubesdk/**' --ignore 'history/**' server.ts",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",

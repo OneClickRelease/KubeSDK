@@ -1,0 +1,27 @@
+[
+  {
+    "id": "kubeconfig-k3d-kttm-engine",
+    "name": "k3d-kttm-engine",
+    "vector": "kubeconfig",
+    "apiServerUrl": "https://0.0.0.0:53470",
+    "authMethod": "mtls",
+    "environment": "local",
+    "namespaces": [
+      "argo",
+      "default",
+      "ingress-nginx",
+      "keda",
+      "kttm-system",
+      "kube-node-lease",
+      "kube-public",
+      "kube-system",
+      "kubernetes-dashboard"
+    ],
+    "connected": true,
+    "lastCheckedAt": "2026-12-08T08:26:24.720Z",
+    "latencyMs": 79,
+    "k8sVersion": "v1.35.5+k3s1",
+    "nodeCount": 3,
+    "namespaceCount": 9
+  }
+]

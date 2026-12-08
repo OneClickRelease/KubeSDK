@@ -12,7 +12,11 @@ import {
   ExternalLink,
   Plus,
   Terminal,
+  Activity,
+  Trash2,
 } from 'lucide-react';
+import { ConnectClusterModal } from './ConnectClusterModal';
+import { ClusterExplorer } from './ClusterExplorer';
 import {
   ClusterContext,
   DiagnosticScanPayload,
@@ -76,12 +80,11 @@ spec:
 export const KubeView: React.FC = () => {
   const [clusters, setClusters] = React.useState<ClusterContext[]>([]);
   const [activeClusterId, setActiveClusterId] = React.useState<string>('');
-  const [activeTab, setActiveTab] = React.useState<'diagnostics' | 'topology' | 'editor' | 'audit'>('diagnostics');
+  const [activeTab, setActiveTab] = React.useState<'inventory' | 'diagnostics' | 'topology' | 'editor' | 'audit'>('inventory');
 
   const [showConnect, setShowConnect] = React.useState(false);
-  const [tokenName, setTokenName] = React.useState('');
-  const [tokenUrl, setTokenUrl] = React.useState('');
-  const [tokenValue, setTokenValue] = React.useState('');
+  const [probingId, setProbingId] = React.useState<string | null>(null);
+  const [scanSourceMode, setScanSourceMode] = React.useState<'manifests' | 'live'>('manifests');
 
   const [manifestYaml, setManifestYaml] = React.useState(SAMPLE_MANIFEST_YAML);
   const [namespaceFilter, setNamespaceFilter] = React.useState('');
@@ -100,7 +103,10 @@ export const KubeView: React.FC = () => {
       .then((d) => {
         if (d.clusters) {
           setClusters(d.clusters);
-          if (d.clusters[0]) setActiveClusterId(d.clusters[0].id);
+          if (d.clusters[0]) {
+            setActiveClusterId(d.clusters[0].id);
+            setScanSourceMode('live');
+          }
         }
       })
       .catch(() => {});
@@ -115,9 +121,10 @@ export const KubeView: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          clusterId: scanSourceMode === 'live' && activeClusterId ? activeClusterId : undefined,
           clusterName: activeCluster?.name || 'local-manifests',
           clusterEnvironment: activeCluster?.environment || 'local',
-          yamlText: manifestYaml,
+          yamlText: scanSourceMode === 'manifests' ? manifestYaml : undefined,
           namespaceFilter: namespaceFilter.split(',').map((s) => s.trim()).filter(Boolean),
           resourceFilter: resourceFilter.split(',').map((s) => s.trim()).filter(Boolean),
           enableAiEnrichment: enableAi,
@@ -146,21 +153,29 @@ export const KubeView: React.FC = () => {
     );
   };
 
-  const handleConnectToken = async () => {
-    if (!tokenName || !tokenUrl || !tokenValue) return;
-    const res = await fetch('/api/kubeview/clusters/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: tokenName, apiServerUrl: tokenUrl, token: tokenValue }),
+  const handleProbeCluster = async (id: string) => {
+    setProbingId(id);
+    try {
+      const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(id)}/probe`, {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (data.clusters) setClusters(data.clusters);
+    } finally {
+      setProbingId(null);
+    }
+  };
+
+  const handleDisconnectCluster = async (id: string) => {
+    const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
     });
     const data = await res.json();
     if (data.clusters) {
       setClusters(data.clusters);
-      if (data.added) setActiveClusterId(data.added.id);
-      setShowConnect(false);
-      setTokenName('');
-      setTokenUrl('');
-      setTokenValue('');
+      if (activeClusterId === id) {
+        setActiveClusterId(data.clusters[0]?.id || '');
+      }
     }
   };
 
@@ -234,33 +249,75 @@ export const KubeView: React.FC = () => {
         </div>
       </div>
 
-      {showConnect && (
-        <div className="p-5 bg-white rounded-2xl border border-[#E9ECEF] shadow-sm grid grid-cols-1 md:grid-cols-4 gap-3">
-          <input
-            value={tokenName}
-            onChange={(e) => setTokenName(e.target.value)}
-            placeholder="Cluster name (e.g. staging-eks)"
-            className="px-3 py-2 text-sm rounded-xl border border-[#DEE2E6]"
-          />
-          <input
-            value={tokenUrl}
-            onChange={(e) => setTokenUrl(e.target.value)}
-            placeholder="API Server URL (https://...)"
-            className="px-3 py-2 text-sm rounded-xl border border-[#DEE2E6]"
-          />
-          <input
-            type="password"
-            value={tokenValue}
-            onChange={(e) => setTokenValue(e.target.value)}
-            placeholder="ServiceAccount Bearer Token"
-            className="px-3 py-2 text-sm rounded-xl border border-[#DEE2E6]"
-          />
-          <button
-            onClick={handleConnectToken}
-            className="px-4 py-2 rounded-xl bg-[#0D6EFD] text-white text-sm font-semibold"
-          >
-            Save Context (Vaulted)
-          </button>
+      <ConnectClusterModal
+        open={showConnect}
+        onClose={() => setShowConnect(false)}
+        onConnected={(nextClusters, selectedId) => {
+          setClusters(nextClusters);
+          if (selectedId) {
+            setActiveClusterId(selectedId);
+            setScanSourceMode('live');
+          }
+        }}
+      />
+
+      {clusters.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {clusters.map((c) => {
+            const isSelected = c.id === activeClusterId;
+            return (
+              <div
+                key={c.id}
+                onClick={() => {
+                  setActiveClusterId(c.id);
+                  setScanSourceMode('live');
+                }}
+                className={`p-4 rounded-2xl border cursor-pointer transition-all bg-white ${
+                  isSelected ? 'border-[#0D6EFD] ring-2 ring-[#0D6EFD]/15' : 'border-[#E9ECEF] hover:border-[#ADB5BD]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        c.connected ? 'bg-emerald-500' : 'bg-red-500'
+                      }`}
+                    />
+                    <span className="font-bold text-sm text-[#1A1A1A] truncate">{c.name}</span>
+                  </div>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#F8F9FA] border border-[#DEE2E6] font-semibold">
+                    {c.authMethod || c.vector}
+                  </span>
+                </div>
+                <p className="text-[11px] font-mono text-[#6C757D] truncate mt-1">{c.apiServerUrl}</p>
+                <div className="flex items-center justify-between mt-3 pt-2 border-t border-[#F1F3F5] text-[11px] text-[#6C757D]">
+                  <span>
+                    {c.k8sVersion ? `${c.k8sVersion}` : c.environment || 'cluster'}
+                    {c.latencyMs !== undefined ? ` · ${c.latencyMs}ms` : ''}
+                    {c.nodeCount !== undefined ? ` · ${c.nodeCount} nodes` : ''}
+                  </span>
+                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      onClick={() => handleProbeCluster(c.id)}
+                      className="px-2 py-0.5 rounded bg-[#F8F9FA] border border-[#DEE2E6] hover:bg-[#E7F1FF] hover:text-[#0D6EFD] font-semibold flex items-center gap-1"
+                    >
+                      <Activity size={10} /> {probingId === c.id ? '...' : 'Probe'}
+                    </button>
+                    <button
+                      onClick={() => handleDisconnectCluster(c.id)}
+                      className="p-1 text-[#ADB5BD] hover:text-red-500"
+                      title="Disconnect cluster"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                </div>
+                {c.lastError && (
+                  <p className="text-[10px] text-red-600 mt-1 truncate">{c.lastError}</p>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -268,6 +325,7 @@ export const KubeView: React.FC = () => {
         <div className="flex items-center gap-2">
           {(
             [
+              { id: 'inventory', label: 'Cluster Inventory', icon: Server },
               { id: 'diagnostics', label: 'AI Diagnostics', icon: ShieldAlert },
               { id: 'topology', label: 'Relational Topology', icon: Network },
               { id: 'editor', label: 'Manifest & Dry-Run', icon: FileCode2 },
@@ -295,6 +353,21 @@ export const KubeView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          <div className="flex rounded-lg border border-[#DEE2E6] overflow-hidden text-[11px] font-semibold">
+            <button
+              onClick={() => setScanSourceMode('manifests')}
+              className={`px-2.5 py-1 ${scanSourceMode === 'manifests' ? 'bg-[#0D6EFD] text-white' : 'bg-white text-[#495057]'}`}
+            >
+              Manifests
+            </button>
+            <button
+              onClick={() => setScanSourceMode('live')}
+              disabled={!activeClusterId}
+              className={`px-2.5 py-1 disabled:opacity-40 ${scanSourceMode === 'live' ? 'bg-[#0D6EFD] text-white' : 'bg-white text-[#495057]'}`}
+            >
+              Live Cluster
+            </button>
+          </div>
           <input
             value={namespaceFilter}
             onChange={(e) => setNamespaceFilter(e.target.value)}
@@ -325,6 +398,16 @@ export const KubeView: React.FC = () => {
           )}
         </div>
       </div>
+
+      {activeTab === 'inventory' && (
+        activeCluster ? (
+          <ClusterExplorer clusterId={activeCluster.id} clusterName={activeCluster.name} />
+        ) : (
+          <div className="p-8 bg-white rounded-2xl border border-[#E9ECEF] text-center text-sm text-[#6C757D]">
+            No cluster selected. Click <strong>Connect Cluster</strong> to import your local <code>~/.kube/config</code> or connect a cluster.
+          </div>
+        )
+      )}
 
       {activeTab === 'diagnostics' && (
         <div className="space-y-4">

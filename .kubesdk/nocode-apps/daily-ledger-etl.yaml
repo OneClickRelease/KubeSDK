@@ -1,0 +1,20 @@
+name: daily-ledger-etl
+nodes:
+  - id: source-s3
+    name: Read Ledger CSV
+    type: connector/s3
+    outputType: records
+  - id: transform-py
+    name: Filter & Normalize
+    type: script/python
+    inputType: records
+    outputType: records
+  - id: sink-pg
+    name: Write to Postgres
+    type: connector/postgres
+    inputType: records
+edges:
+  - source: source-s3
+    target: transform-py
+  - source: transform-py
+    target: sink-pg

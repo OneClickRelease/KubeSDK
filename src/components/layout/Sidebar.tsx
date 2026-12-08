@@ -13,7 +13,9 @@ import {
   Workflow,
   FolderKanban,
   ClipboardList,
-  Shield
+  Shield,
+  PanelLeftClose,
+  PanelLeftOpen
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { ActiveMenu } from '../../hooks/useWizard';
@@ -54,14 +56,33 @@ const NavButton = ({
 );
 
 export const Sidebar = ({ activeMenu, setActiveMenu }: SidebarProps) => {
+  const [collapsed, setCollapsed] = React.useState(false);
+
   return (
-    <aside className="w-72 bg-white border-r border-[#E9ECEF] flex flex-col shrink-0">
-      <div className="p-6 flex-1 overflow-y-auto">
-        <div className="flex items-center gap-3 mb-10">
-          <div className="w-10 h-10 bg-[#0D6EFD] rounded-xl flex items-center justify-center text-white shadow-lg shadow-[#0D6EFD]/20">
-            <Zap size={24} />
+    <aside className={cn(
+      "bg-white border-r border-[#E9ECEF] flex flex-col shrink-0 transition-all duration-200",
+      collapsed ? "w-20" : "w-64"
+    )}>
+      <div className="p-4 flex-1 overflow-y-auto">
+        <div className="flex items-center justify-between gap-2 mb-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 bg-[#0D6EFD] rounded-xl flex items-center justify-center text-white shadow-lg shadow-[#0D6EFD]/20 shrink-0">
+              <Zap size={20} />
+            </div>
+            {!collapsed && (
+              <div className="truncate">
+                <h1 className="font-bold text-base tracking-tight text-[#1A1A1A] truncate">KubeSDK</h1>
+                <p className="text-[10px] text-[#6C757D] font-semibold uppercase tracking-wider">Enterprise Suite</p>
+              </div>
+            )}
           </div>
-          <h1 className="font-bold text-lg tracking-tight text-[#1A1A1A]">KubeSDK Simulator</h1>
+          <button
+            onClick={() => setCollapsed((c) => !c)}
+            className="p-1.5 rounded-lg text-[#6C757D] hover:bg-[#F8F9FA]"
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
         </div>
 
         <nav className="space-y-1">

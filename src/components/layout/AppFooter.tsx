@@ -18,11 +18,15 @@ interface AuditEntry {
   hash: string;
 }
 
+export type AppTheme = 'light' | 'dark' | 'sporty' | 'cyber';
+
 interface AppFooterProps {
   onResetSession: () => void;
+  theme: AppTheme;
+  setTheme: (t: AppTheme) => void;
 }
 
-export const AppFooter: React.FC<AppFooterProps> = ({ onResetSession }) => {
+export const AppFooter: React.FC<AppFooterProps> = ({ onResetSession, theme, setTheme }) => {
   const [showAuditDrawer, setShowAuditDrawer] = React.useState(false);
   const [showLicenseModal, setShowLicenseModal] = React.useState(false);
   const [auditEntries, setAuditEntries] = React.useState<AuditEntry[]>([]);
@@ -169,20 +173,45 @@ export const AppFooter: React.FC<AppFooterProps> = ({ onResetSession }) => {
           </span>
         </button>
 
-        {/* Right: Recent Changes & Audit Log Toggle */}
-        <button
-          onClick={() => {
-            setShowAuditDrawer((v) => !v);
-            if (!showAuditDrawer) fetchAudit();
-          }}
-          className="flex items-center gap-2 px-3 py-1 rounded-lg border border-[#E9ECEF] bg-[#F8F9FA] hover:bg-[#E7F1FF] hover:text-[#0D6EFD] transition-colors text-xs"
-        >
-          <History size={13} />
-          <span className="font-medium">
-            {latest ? `Last action: ${latest.action} (#${latest.seq})` : 'Audit Log (0)'}
-          </span>
-          {showAuditDrawer ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
-        </button>
+        {/* Right: Theme Switcher & Audit Log Toggle */}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center rounded-lg border border-[#E9ECEF] bg-[#F8F9FA] p-0.5 text-[11px] font-semibold">
+            {(
+              [
+                { id: 'light', label: 'Light' },
+                { id: 'dark', label: 'Dark' },
+                { id: 'sporty', label: 'Sporty' },
+                { id: 'cyber', label: 'Cyber' },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setTheme(t.id)}
+                className={`px-2 py-0.5 rounded-md transition-all ${
+                  theme === t.id
+                    ? 'bg-[#0D6EFD] text-white shadow-xs'
+                    : 'text-[#6C757D] hover:text-[#1A1A1A]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            onClick={() => {
+              setShowAuditDrawer((v) => !v);
+              if (!showAuditDrawer) fetchAudit();
+            }}
+            className="flex items-center gap-2 px-3 py-1 rounded-lg border border-[#E9ECEF] bg-[#F8F9FA] hover:bg-[#E7F1FF] hover:text-[#0D6EFD] transition-colors text-xs"
+          >
+            <History size={13} />
+            <span className="font-medium">
+              {latest ? `Last action: ${latest.action} (#${latest.seq})` : 'Audit Log (0)'}
+            </span>
+            {showAuditDrawer ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+          </button>
+        </div>
       </div>
     </footer>
   );
