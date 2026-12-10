@@ -17,6 +17,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { ClusterSnapshot } from './ClusterExplorer';
+import { getLayerStyle } from '../../lib/layer-palette';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface ClusterVisualViewProps {
@@ -221,14 +222,19 @@ export const ClusterVisualView: React.FC<ClusterVisualViewProps> = ({
               );
 
               return (
-                <div key={nodeName} className="p-5 bg-white rounded-2xl border border-[#E9ECEF] shadow-sm space-y-4">
+                <div
+                  key={nodeName}
+                  className={`p-5 bg-white rounded-2xl border border-[#E9ECEF] shadow-sm space-y-4 ${
+                    ready ? getLayerStyle('node').leftBorder : getLayerStyle('error').leftBorder
+                  }`}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div
                       onClick={() => onInspect(node, 'Node')}
                       className="flex items-center gap-3 cursor-pointer"
                     >
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                        ready ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white bg-gradient-to-br shadow-xs ${
+                        ready ? getLayerStyle('node').gradient : getLayerStyle('error').gradient
                       }`}>
                         <Server size={20} />
                       </div>
@@ -341,10 +347,13 @@ export const ClusterVisualView: React.FC<ClusterVisualViewProps> = ({
             const nsPvcs = snapshot.pvcs.filter((p) => p.metadata?.namespace === ns && matchesSearch(p));
 
             return (
-              <div key={ns} className="bg-white rounded-2xl border border-[#E9ECEF] shadow-sm overflow-hidden">
+              <div
+                key={ns}
+                className={`bg-white rounded-2xl border border-[#E9ECEF] shadow-sm overflow-hidden ${getLayerStyle('workload').leftBorder}`}
+              >
                 <div
                   onClick={() => toggleExpand(ns)}
-                  className="px-5 py-3.5 bg-[#F8F9FA] border-b border-[#E9ECEF] flex flex-wrap items-center justify-between gap-3 cursor-pointer"
+                  className={`px-5 py-3.5 border-b border-[#E9ECEF] flex flex-wrap items-center justify-between gap-3 cursor-pointer ${getLayerStyle('workload').bgGradient}`}
                 >
                   <div className="flex items-center gap-2.5">
                     {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
@@ -368,14 +377,18 @@ export const ClusterVisualView: React.FC<ClusterVisualViewProps> = ({
                     {/* Edge & Networking */}
                     {(nsIngresses.length > 0 || nsServices.length > 0) && (
                       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                        {nsIngresses.map((ing) => (
+                        {nsIngresses.map((ing) => {
+                          const st = getLayerStyle('edge');
+                          return (
                           <div
                             key={ing.metadata?.name}
                             onClick={() => onInspect(ing, 'Ingress')}
-                            className="p-3.5 rounded-xl border border-[#E9ECEF] bg-[#F8F9FA] hover:border-[#0D6EFD] cursor-pointer flex items-center justify-between"
+                            className={`p-3.5 rounded-xl border border-[#E9ECEF] bg-[#F8F9FA] hover:border-[#0D6EFD] cursor-pointer flex items-center justify-between ${st.leftBorder}`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <Network size={16} className="text-purple-600 shrink-0" />
+                              <div className={`w-7 h-7 rounded-lg bg-gradient-to-br ${st.gradient} text-white flex items-center justify-center shrink-0`}>
+                                <Network size={14} />
+                              </div>
                               <div className="min-w-0">
                                 <p className="text-xs font-bold truncate">Ingress: {ing.metadata?.name}</p>
                                 <p className="text-[11px] font-mono text-[#6C757D] truncate">
@@ -384,15 +397,20 @@ export const ClusterVisualView: React.FC<ClusterVisualViewProps> = ({
                               </div>
                             </div>
                           </div>
-                        ))}
-                        {nsServices.map((svc) => (
+                          );
+                        })}
+                        {nsServices.map((svc) => {
+                          const st = getLayerStyle('service');
+                          return (
                           <div
                             key={svc.metadata?.name}
                             onClick={() => onInspect(svc, 'Service')}
-                            className="p-3.5 rounded-xl border border-[#E9ECEF] bg-[#F8F9FA] hover:border-[#0D6EFD] cursor-pointer flex items-center justify-between"
+                            className={`p-3.5 rounded-xl border border-[#E9ECEF] bg-[#F8F9FA] hover:border-[#0D6EFD] cursor-pointer flex items-center justify-between ${st.leftBorder}`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <Network size={16} className="text-[#0D6EFD] shrink-0" />
+                              <div className={`w-7 h-7 rounded-lg bg-gradient-to-br ${st.gradient} text-white flex items-center justify-center shrink-0`}>
+                                <Network size={14} />
+                              </div>
                               <div className="min-w-0">
                                 <p className="text-xs font-bold truncate">Service: {svc.metadata?.name}</p>
                                 <p className="text-[11px] font-mono text-[#6C757D] truncate">
@@ -401,7 +419,8 @@ export const ClusterVisualView: React.FC<ClusterVisualViewProps> = ({
                               </div>
                             </div>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
 
@@ -411,15 +430,18 @@ export const ClusterVisualView: React.FC<ClusterVisualViewProps> = ({
                         {nsDeployments.map((dep) => {
                           const ready = dep.status?.readyReplicas ?? 0;
                           const desired = dep.spec?.replicas ?? 1;
+                          const st = getLayerStyle('workload');
                           return (
                             <div
                               key={dep.metadata?.name}
                               onClick={() => onInspect(dep, 'Deployment')}
-                              className="p-4 rounded-xl border border-[#E9ECEF] bg-[#F8F9FA] hover:border-[#0D6EFD] cursor-pointer space-y-2"
+                              className={`p-4 rounded-xl border border-[#E9ECEF] bg-[#F8F9FA] hover:border-[#0D6EFD] cursor-pointer space-y-2 ${st.leftBorder}`}
                             >
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2 min-w-0">
-                                  <Layers size={16} className="text-[#0D6EFD] shrink-0" />
+                                  <div className={`w-6 h-6 rounded-lg bg-gradient-to-br ${st.gradient} text-white flex items-center justify-center shrink-0`}>
+                                    <Layers size={12} />
+                                  </div>
                                   <span className="font-bold text-xs truncate">{dep.metadata?.name}</span>
                                 </div>
                                 <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${

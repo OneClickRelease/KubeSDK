@@ -1,27 +1,22 @@
 [
   {
-    "id": "kubeconfig-k3d-kttm-engine",
-    "name": "k3d-kttm-engine",
+    "id": "kubeconfig-k3d-docker-desktop",
+    "name": "k3d-docker-desktop",
     "vector": "kubeconfig",
-    "apiServerUrl": "https://0.0.0.0:53470",
+    "apiServerUrl": "https://0.0.0.0:62983",
     "authMethod": "mtls",
     "environment": "local",
     "namespaces": [
-      "argo",
       "default",
-      "ingress-nginx",
-      "keda",
-      "kttm-system",
       "kube-node-lease",
       "kube-public",
-      "kube-system",
-      "kubernetes-dashboard"
+      "kube-system"
     ],
     "connected": true,
-    "lastCheckedAt": "2026-12-08T08:26:24.720Z",
-    "latencyMs": 79,
+    "lastCheckedAt": "2026-12-10T09:51:47.289Z",
+    "latencyMs": 1427,
     "k8sVersion": "v1.35.5+k3s1",
-    "nodeCount": 3,
-    "namespaceCount": 9
+    "nodeCount": 1,
+    "namespaceCount": 4
   }
 ]

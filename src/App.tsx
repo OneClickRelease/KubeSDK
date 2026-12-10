@@ -33,6 +33,7 @@ import { DeploymentStep } from './components/wizard/steps/DeploymentStep';
 import { VerificationStep } from './components/wizard/steps/VerificationStep';
 
 export default function App() {
+  const [pendingKubeViewClusterId, setPendingKubeViewClusterId] = React.useState<string | undefined>(undefined);
   const {
     activeMenu, setActiveMenu,
     currentStep, setCurrentStep,
@@ -677,6 +678,10 @@ export default function App() {
                     setActiveMenu('define');
                   }}
                   onNavigateToWizard={() => setActiveMenu('define')}
+                  onClusterConnected={(clusterId) => {
+                    setPendingKubeViewClusterId(clusterId);
+                    setActiveMenu('kubeview');
+                  }}
                 />
               )}
 
@@ -693,7 +698,12 @@ export default function App() {
 
               {activeMenu === 'settings' && <SettingsView config={config} setConfig={setConfig} />}
               {activeMenu === 'ai-config' && <AIConfigurationView />}
-              {activeMenu === 'kubeview' && <KubeView />}
+              {activeMenu === 'kubeview' && (
+                <KubeView
+                  initialClusterId={pendingKubeViewClusterId}
+                  onNavigateToDefineLocalRun={() => setActiveMenu('define')}
+                />
+              )}
               {activeMenu === 'nocode-studio' && <KubeNoCodeStudio initialAppName={selectedNoCodeApp} />}
               {activeMenu === 'nocode-apps' && (
                 <KubeNoCodeApps

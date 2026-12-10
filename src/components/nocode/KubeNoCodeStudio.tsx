@@ -11,6 +11,7 @@ import {
   ArrowRight,
   FileCode2,
 } from 'lucide-react';
+import { getLayerStyle } from '../../lib/layer-palette';
 
 interface NoCodeNode {
   id: string;
@@ -206,21 +207,24 @@ export const KubeNoCodeStudio: React.FC<KubeNoCodeStudioProps> = ({ initialAppNa
             <Plus size={15} className="text-[#0D6EFD]" /> Connector Palette ({connectors.length})
           </h3>
           <div className="space-y-1.5">
-            {connectors.map((c) => (
+            {connectors.map((c) => {
+              const st = getLayerStyle(c.category);
+              return (
               <button
                 key={c.type}
                 onClick={() => addNodeFromConnector(c)}
-                className="w-full text-left p-2.5 rounded-xl border border-[#E9ECEF] hover:border-[#0D6EFD] hover:bg-[#F8F9FA] transition-all"
+                className={`w-full text-left p-2.5 rounded-xl border border-[#E9ECEF] hover:border-[#0D6EFD] hover:bg-[#F8F9FA] transition-all ${st.leftBorder}`}
               >
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-xs text-[#1A1A1A]">{c.label}</span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#E7F1FF] text-[#0D6EFD] font-semibold">
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${st.badge}`}>
                     {c.category}
                   </span>
                 </div>
                 <p className="text-[11px] text-[#6C757D] mt-0.5 line-clamp-1">{c.description}</p>
               </button>
-            ))}
+              );
+            })}
           </div>
         </div>
 

@@ -1153,3 +1153,157 @@ providers:
         placeholder: Secret token...
         isSecret: true
         desc: Cloud API authentication token
+  - name: Linode / Akamai Cloud
+    badge: Linode Compute
+    defaultRegion: us-east
+    regions:
+      - id: us-east
+        name: Newark, NJ
+      - id: eu-west
+        name: Frankfurt, DE
+    instanceTypes:
+      - id: g6-standard-4
+        name: Dedicated 4 CPU
+        vcpu: 4
+        memGi: 16
+        category: Dev Optimized
+    id: linode---akamai-cloud-1796732230316
+    color: border-cyan-500 bg-cyan-50/50 text-cyan-700
+    credentialFields:
+      - key: apiKey
+        label: API Key / Access Token
+        placeholder: Secret token...
+        isSecret: true
+        desc: Cloud API authentication token
+  - name: Linode / Akamai Cloud
+    badge: Linode Compute
+    defaultRegion: us-east
+    regions:
+      - id: us-east
+        name: Newark, NJ
+      - id: eu-west
+        name: Frankfurt, DE
+    instanceTypes:
+      - id: g6-standard-4
+        name: Dedicated 4 CPU
+        vcpu: 4
+        memGi: 16
+        category: Dev Optimized
+    id: linode---akamai-cloud-1796733654101
+    color: border-cyan-500 bg-cyan-50/50 text-cyan-700
+    credentialFields:
+      - key: apiKey
+        label: API Key / Access Token
+        placeholder: Secret token...
+        isSecret: true
+        desc: Cloud API authentication token
+  - name: Linode / Akamai Cloud
+    badge: Linode Compute
+    defaultRegion: us-east
+    regions:
+      - id: us-east
+        name: Newark, NJ
+      - id: eu-west
+        name: Frankfurt, DE
+    instanceTypes:
+      - id: g6-standard-4
+        name: Dedicated 4 CPU
+        vcpu: 4
+        memGi: 16
+        category: Dev Optimized
+    id: linode---akamai-cloud-1796734204403
+    color: border-cyan-500 bg-cyan-50/50 text-cyan-700
+    credentialFields:
+      - key: apiKey
+        label: API Key / Access Token
+        placeholder: Secret token...
+        isSecret: true
+        desc: Cloud API authentication token
+  - name: Linode / Akamai Cloud
+    badge: Linode Compute
+    defaultRegion: us-east
+    regions:
+      - id: us-east
+        name: Newark, NJ
+      - id: eu-west
+        name: Frankfurt, DE
+    instanceTypes:
+      - id: g6-standard-4
+        name: Dedicated 4 CPU
+        vcpu: 4
+        memGi: 16
+        category: Dev Optimized
+    id: linode---akamai-cloud-1796889376133
+    color: border-cyan-500 bg-cyan-50/50 text-cyan-700
+    credentialFields:
+      - key: apiKey
+        label: API Key / Access Token
+        placeholder: Secret token...
+        isSecret: true
+        desc: Cloud API authentication token
+  - name: Linode / Akamai Cloud
+    badge: Linode Compute
+    defaultRegion: us-east
+    regions:
+      - id: us-east
+        name: Newark, NJ
+      - id: eu-west
+        name: Frankfurt, DE
+    instanceTypes:
+      - id: g6-standard-4
+        name: Dedicated 4 CPU
+        vcpu: 4
+        memGi: 16
+        category: Dev Optimized
+    id: linode---akamai-cloud-1796890379456
+    color: border-cyan-500 bg-cyan-50/50 text-cyan-700
+    credentialFields:
+      - key: apiKey
+        label: API Key / Access Token
+        placeholder: Secret token...
+        isSecret: true
+        desc: Cloud API authentication token
+  - name: Linode / Akamai Cloud
+    badge: Linode Compute
+    defaultRegion: us-east
+    regions:
+      - id: us-east
+        name: Newark, NJ
+      - id: eu-west
+        name: Frankfurt, DE
+    instanceTypes:
+      - id: g6-standard-4
+        name: Dedicated 4 CPU
+        vcpu: 4
+        memGi: 16
+        category: Dev Optimized
+    id: linode---akamai-cloud-1796891660807
+    color: border-cyan-500 bg-cyan-50/50 text-cyan-700
+    credentialFields:
+      - key: apiKey
+        label: API Key / Access Token
+        placeholder: Secret token...
+        isSecret: true
+        desc: Cloud API authentication token
+  - name: Linode / Akamai Cloud
+    badge: Linode Compute
+    defaultRegion: us-east
+    regions:
+      - id: us-east
+        name: Newark, NJ
+      - id: eu-west
+        name: Frankfurt, DE
+    instanceTypes:
+      - id: g6-standard-4
+        name: Dedicated 4 CPU
+        vcpu: 4
+        memGi: 16
+        category: Dev Optimized
+    id: linode---akamai-cloud-1796896028852
+    color: border-cyan-500 bg-cyan-50/50 text-cyan-700
+    credentialFields:
+      - key: apiKey
+        label: API Key / Access Token
+        placeholder: Secret token...
+        isSecret: true
+        desc: Cloud API authentication token

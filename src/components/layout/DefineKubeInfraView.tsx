@@ -9,7 +9,8 @@ import {
   ArrowRight, ArrowLeft, CheckCircle, Database, HelpCircle, HardDrive,
   Activity, GitBranch, BarChart, Brain, Container, Settings, Edit2,
   Sliders, History, Upload, FileCode, ExternalLink, Archive, FileText,
-  Bookmark, CheckSquare, RotateCcw, Laptop, Monitor, FolderSync, Share2, Battery
+  Bookmark, CheckSquare, RotateCcw, Laptop, Monitor, FolderSync, Share2, Battery,
+  Play, AlertCircle
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import {
@@ -33,6 +34,7 @@ import {
 interface DefineKubeInfraViewProps {
   onApplyCredentials?: (url: string) => void;
   onNavigateToWizard?: () => void;
+  onClusterConnected?: (clusterId: string) => void;
 }
 
 export interface PlatformComponent {
@@ -48,15 +50,65 @@ export interface PlatformComponent {
   chart?: string;
 }
 
+export interface PlatformGroup {
+  id: string;
+  name: string;
+  namespace: string;
+  description: string;
+  color: 'indigo' | 'sky' | 'emerald' | 'purple' | 'amber';
+}
+
+const DEFAULT_PLATFORM_GROUPS: PlatformGroup[] = [
+  { id: 'foundation', name: 'Foundation', namespace: 'platform-foundation', description: 'Core ingress, storage & security baseline', color: 'indigo' },
+  { id: 'infra', name: 'Infra', namespace: 'platform-infra', description: 'Observability, monitoring & GitOps delivery', color: 'sky' },
+  { id: 'service', name: 'Service', namespace: 'platform-service', description: 'Databases, messaging brokers & AI/ML workloads', color: 'emerald' },
+  { id: 'custom', name: 'Custom', namespace: 'platform-custom', description: 'User-defined platform capabilities', color: 'purple' }
+];
+
+const sanitizeTagValue = (val: string): string =>
+  val
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')
+    .slice(0, 63) || 'default';
+
 export interface PlatformLayer {
   id: string;
   name: string;
   description: string;
   icon?: string;
+  groupId?: string;
   enabled: boolean;
   selectedComponentIndex: number;
+  selectedComponentIndices?: number[];
   components: PlatformComponent[];
 }
+
+const getComponentDefaultTags = (
+  layer: PlatformLayer,
+  comp: PlatformComponent,
+  group?: PlatformGroup
+): Record<string, string> => ({
+  'app.kubernetes.io/name': sanitizeTagValue(comp.name),
+  'app.kubernetes.io/part-of': 'kubesdk-platform',
+  'app.kubernetes.io/managed-by': 'kubesdk',
+  'app.kubernetes.io/version': sanitizeTagValue(comp.version || 'v1.0.0'),
+  'kubesdk.dev/platform-group': sanitizeTagValue(group?.id || layer.groupId || 'foundation'),
+  'kubesdk.dev/capability': sanitizeTagValue(layer.id),
+  'kubesdk.dev/capability-name': sanitizeTagValue(layer.name),
+  'kubesdk.dev/component': sanitizeTagValue(comp.name)
+});
+
+const getSelectedComponentIndices = (layer: PlatformLayer): number[] => {
+  if (Array.isArray(layer.selectedComponentIndices) && layer.selectedComponentIndices.length > 0) {
+    const valid = layer.selectedComponentIndices.filter(i => i >= 0 && i < layer.components.length);
+    if (valid.length > 0) return valid;
+  }
+  if (layer.selectedComponentIndex >= 0 && layer.selectedComponentIndex < layer.components.length) {
+    return [layer.selectedComponentIndex];
+  }
+  return layer.components.length > 0 ? [0] : [];
+};
 
 export interface SavedDeploymentProfile {
   id: string;
@@ -80,6 +132,7 @@ const DEFAULT_PLATFORM_LAYERS: PlatformLayer[] = [
   {
     id: 'ingress',
     name: 'Ingress & API Gateway',
+    groupId: 'foundation',
     description: 'Layer 7 HTTP/HTTPS traffic routing, SSL termination, and API ingress.',
     enabled: true,
     selectedComponentIndex: 0,
@@ -93,6 +146,7 @@ const DEFAULT_PLATFORM_LAYERS: PlatformLayer[] = [
   {
     id: 'storage',
     name: 'Storage & CSI Provisioner',
+    groupId: 'foundation',
     description: 'Dynamic block, file, and local persistent volume allocation drivers.',
     enabled: true,
     selectedComponentIndex: 0,
@@ -106,6 +160,7 @@ const DEFAULT_PLATFORM_LAYERS: PlatformLayer[] = [
   {
     id: 'monitoring',
     name: 'Observability & Monitoring',
+    groupId: 'infra',
     description: 'Real-time metrics, telemetry collection, alerts, and dashboards.',
     enabled: true,
     selectedComponentIndex: 0,
@@ -118,6 +173,7 @@ const DEFAULT_PLATFORM_LAYERS: PlatformLayer[] = [
   {
     id: 'security',
     name: 'Security & Certificate Management',
+    groupId: 'foundation',
     description: 'Automatic TLS cert provisioning, secret injection, and policy compliance.',
     enabled: true,
     selectedComponentIndex: 0,
@@ -131,6 +187,7 @@ const DEFAULT_PLATFORM_LAYERS: PlatformLayer[] = [
   {
     id: 'gitops',
     name: 'CI/CD & GitOps Delivery',
+    groupId: 'infra',
     description: 'Continuous deployment, Git reconciliation, and workflow orchestrators.',
     enabled: false,
     selectedComponentIndex: 0,
@@ -143,6 +200,7 @@ const DEFAULT_PLATFORM_LAYERS: PlatformLayer[] = [
   {
     id: 'database',
     name: 'Database & Stateful Operators',
+    groupId: 'service',
     description: 'Declarative SQL/NoSQL cluster operators with automated failover.',
     enabled: false,
     selectedComponentIndex: 0,
@@ -155,6 +213,7 @@ const DEFAULT_PLATFORM_LAYERS: PlatformLayer[] = [
   {
     id: 'messaging',
     name: 'Eventing & Streaming Brokers',
+    groupId: 'service',
     description: 'High-throughput event streaming, message queues, and pub/sub brokers.',
     enabled: false,
     selectedComponentIndex: 0,
@@ -167,6 +226,7 @@ const DEFAULT_PLATFORM_LAYERS: PlatformLayer[] = [
   {
     id: 'aiml',
     name: 'AI / ML Inference & Acceleration',
+    groupId: 'service',
     description: 'Local LLM execution, GPU drivers, and model serving frameworks.',
     enabled: false,
     selectedComponentIndex: 0,
@@ -184,7 +244,8 @@ const WIZARD_STEPS = [
   { id: 'topology', title: 'Scale & Topology', desc: 'Node Count, Quorum Zones & Networking' },
   { id: 'orchestrator', title: 'Orchestrator', desc: 'K3s, RKE2, MicroK8s & Airgap Mirror' },
   { id: 'platform-layers', title: 'Platform Layers', desc: 'Configure Capability Components & Operators' },
-  { id: 'provision', title: 'Review & Versioning', desc: 'Persist YAML, Version Control & Download' }
+  { id: 'provision', title: 'Review & Versioning', desc: 'Persist YAML, Version Control & Download' },
+  { id: 'connect-provision', title: 'Connect & Provision', desc: 'Connect Online / Local & Launch Cluster in KubeView' }
 ];
 
 export const LAYER_BORDER_COLORS: Record<string, string> = {
@@ -354,13 +415,191 @@ export const ThreeDHexagon = ({
 
 export const DefineKubeInfraView = ({
   onApplyCredentials,
-  onNavigateToWizard
+  onNavigateToWizard,
+  onClusterConnected
 }: DefineKubeInfraViewProps) => {
   const [currentStep, setCurrentStep] = useState(0);
 
   // --- Step 1: Infrastructure Type & Mode ---
   const [infraType, setInfraType] = useState<InfraType>('baremetal');
   const [isAirgap, setIsAirgap] = useState<boolean>(true);
+  const isOfflineDisabled = infraType === 'cloud-vm' || infraType === 'docker-cluster';
+
+  useEffect(() => {
+    if (isOfflineDisabled && isAirgap) {
+      setIsAirgap(false);
+    }
+  }, [isOfflineDisabled, isAirgap]);
+
+  // --- Step 7: Deploy & Connect Live Cluster State ---
+  type DeployRuntime = 'docker-desktop' | 'rancher-desktop' | 'oracle-vm' | 'online-api';
+  const [deployRuntime, setDeployRuntime] = useState<DeployRuntime>('docker-desktop');
+  const [detectedTools, setDetectedTools] = useState<{ docker: boolean; kubectl: boolean; k3d: boolean; rancherDesktop: boolean; virtualbox: boolean } | null>(null);
+  const [detectedContexts, setDetectedContexts] = useState<Array<{ name: string; cluster: string; server: string; runtimeGuess: DeployRuntime }>>([]);
+  const [selectedContextName, setSelectedContextName] = useState<string>('');
+  const [createNewK3d, setCreateNewK3d] = useState<boolean>(false);
+  const [connectClusterName, setConnectClusterName] = useState<string>('kubesdk-cluster');
+  const [connectApiServerUrl, setConnectApiServerUrl] = useState<string>('https://127.0.0.1:6443');
+  const [connectBearerToken, setConnectBearerToken] = useState<string>('');
+  const [provisionState, setProvisionState] = useState<'idle' | 'deploying' | 'completed' | 'error'>('idle');
+  const [deployPhase, setDeployPhase] = useState<string>('');
+  const [provisionLogs, setProvisionLogs] = useState<Array<{ ts: string; step: string; status: 'ok' | 'info' | 'error'; message: string }>>([]);
+  const [componentStatuses, setComponentStatuses] = useState<Array<{ layerId: string; layerName: string; name: string; namespace: string; status: 'pending' | 'deploying' | 'running' | 'failed'; message: string; readyPods?: number; totalPods?: number }>>([]);
+  const [connectedClusterInfo, setConnectedClusterInfo] = useState<{ id: string; name: string; version?: string; nodes?: number; namespaces?: number; apiServerUrl?: string } | null>(null);
+  const [provisionError, setProvisionError] = useState<string | null>(null);
+  const [aiAgentConfigured, setAiAgentConfigured] = useState<{ name: string; model: string } | null>(null);
+  const [aiInvestigating, setAiInvestigating] = useState<boolean>(false);
+  const [aiInvestigationResult, setAiInvestigationResult] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (currentStep !== 6) return;
+    fetch('/api/kubeview/deploy/runtimes')
+      .then(r => r.json())
+      .then(data => {
+        if (data.tools) setDetectedTools(data.tools);
+        if (Array.isArray(data.contexts)) {
+          setDetectedContexts(data.contexts);
+          if (!selectedContextName && data.contexts.length > 0) {
+            const preferred = data.contexts.find((c: any) => c.runtimeGuess === deployRuntime) || data.contexts[0];
+            setSelectedContextName(preferred.name);
+            setConnectClusterName(preferred.name);
+          }
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/ai-config')
+      .then(r => r.json())
+      .then(d => {
+        const cfg = d.config;
+        const active = cfg?.backends?.find((b: any) => b.id === cfg.activeBackendId && b.enabled);
+        if (active) {
+          setAiAgentConfigured({ name: active.name, model: active.model });
+        }
+      })
+      .catch(() => {});
+  }, [currentStep]);
+
+  const handleInvestigateDeployFailure = async () => {
+    setAiInvestigating(true);
+    setAiInvestigationResult(null);
+    try {
+      const failedComps = componentStatuses.filter(c => c.status === 'failed');
+      const prompt = [
+        `Investigate this Kubernetes cluster deployment failure and suggest concrete fixes:`,
+        `Runtime: ${deployRuntime}`,
+        `Error: ${provisionError || 'Unknown error'}`,
+        `Failed Components: ${failedComps.map(c => `${c.name} (ns: ${c.namespace}) -> ${c.message}`).join('; ') || 'None'}`,
+        `Logs:\n${provisionLogs.map(l => `[${l.ts}] [${l.step}] ${l.message}`).join('\n')}`
+      ].join('\n\n');
+
+      const res = await fetch('/api/ai-config/agent-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: prompt })
+      });
+      const data = await res.json();
+      setAiInvestigationResult(data.reply || data.error || 'No response from AI agent.');
+    } catch (err: any) {
+      setAiInvestigationResult(`AI investigation failed: ${err?.message || 'Network error'}`);
+    } finally {
+      setAiInvestigating(false);
+    }
+  };
+
+  const handleConnectAndProvision = async () => {
+    setProvisionState('deploying');
+    setDeployPhase('Starting deployment...');
+    setProvisionError(null);
+    setAiInvestigationResult(null);
+    setConnectedClusterInfo(null);
+    setProvisionLogs([]);
+
+    const selectedComponents = enabledPlatformLayers.flatMap(layer => {
+      const group = platformGroups.find(g => g.id === (layer.groupId || 'foundation')) || platformGroups[0];
+      const targetNamespace = group?.namespace || 'platform-foundation';
+      return getSelectedComponentIndices(layer)
+        .map(idx => layer.components[idx])
+        .filter(Boolean)
+        .map(comp => ({
+          layerId: layer.id,
+          layerName: layer.name,
+          platformGroup: group?.name || 'Foundation',
+          name: comp.name,
+          namespace: targetNamespace,
+          image: comp.image,
+          version: comp.version,
+          replicas: comp.replicas,
+          port: comp.port,
+          tags: getComponentDefaultTags(layer, comp, group)
+        }));
+    });
+
+    setComponentStatuses(
+      selectedComponents.map(c => ({
+        layerId: c.layerId,
+        layerName: c.layerName,
+        name: c.name,
+        namespace: c.namespace,
+        status: 'pending',
+        message: 'Queued for deployment...'
+      }))
+    );
+
+    try {
+      const startRes = await fetch('/api/kubeview/deploy/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          runtime: deployRuntime,
+          clusterName: connectClusterName.trim() || activeProfileName || 'kubesdk-cluster',
+          contextName: selectedContextName || undefined,
+          createNewK3d: deployRuntime === 'docker-desktop' ? createNewK3d : false,
+          apiServerUrl: deployRuntime === 'online-api' || deployRuntime === 'oracle-vm' ? connectApiServerUrl.trim() : undefined,
+          token: deployRuntime === 'online-api' || deployRuntime === 'oracle-vm' ? connectBearerToken.trim() : undefined,
+          cloudProvider: infraType === 'cloud-vm' ? selectedCloudProvider : undefined,
+          region: infraType === 'cloud-vm' ? cloudRegion : undefined,
+          components: selectedComponents
+        })
+      });
+      const startData = await startRes.json();
+      if (!startRes.ok || !startData.deployment?.id) {
+        throw new Error(startData.error || 'Failed to start cluster deployment');
+      }
+
+      const deploymentId: string = startData.deployment.id;
+
+      // Poll until deployment completes or fails
+      let finished = false;
+      while (!finished) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        const statusRes = await fetch(`/api/kubeview/deploy/status/${encodeURIComponent(deploymentId)}`);
+        const statusData = await statusRes.json();
+        if (!statusRes.ok || !statusData.deployment) {
+          throw new Error(statusData.error || 'Lost deployment status stream');
+        }
+        const job = statusData.deployment;
+        setDeployPhase(job.phase || '');
+        if (Array.isArray(job.logs)) setProvisionLogs(job.logs);
+        if (Array.isArray(job.components)) setComponentStatuses(job.components);
+
+        if (job.status === 'completed') {
+          setConnectedClusterInfo(job.clusterInfo || { id: job.clusterId, name: job.clusterName });
+          setProvisionState('completed');
+          finished = true;
+        } else if (job.status === 'failed') {
+          setProvisionError(job.error || 'Cluster deployment failed.');
+          setProvisionState('error');
+          finished = true;
+        }
+      }
+    } catch (err: any) {
+      const msg = err?.message || 'Cluster deployment failed';
+      setProvisionState('error');
+      setProvisionError(msg);
+      setProvisionLogs(prev => [...prev, { ts: new Date().toLocaleTimeString(), step: 'Error', status: 'error', message: msg }]);
+    }
+  };
 
   // --- Dynamic configuration lists loaded from config/*.yaml ---
   const [hardwareList, setHardwareList] = useState<HardwarePreset[]>(HARDWARE_PRESETS);
@@ -368,11 +607,42 @@ export const DefineKubeInfraView = ({
   const [cloudList, setCloudList] = useState<CloudProviderConfig[]>(CLOUD_PROVIDERS);
 
   // --- Step 5: Platform Capability Layers State ---
+  const [platformGroups, setPlatformGroups] = useState<PlatformGroup[]>(DEFAULT_PLATFORM_GROUPS);
+  const [isAddingGroup, setIsAddingGroup] = useState<boolean>(false);
+  const [newGroupName, setNewGroupName] = useState<string>('');
+  const [newGroupNamespace, setNewGroupNamespace] = useState<string>('');
+  const [newGroupDesc, setNewGroupDesc] = useState<string>('');
   const [platformLayers, setPlatformLayers] = useState<PlatformLayer[]>(DEFAULT_PLATFORM_LAYERS);
   const [layerFilter, setLayerFilter] = useState<'all' | 'enabled' | 'recommended'>('all');
   const [collapsedLayers, setCollapsedLayers] = useState<Record<string, boolean>>({});
   const toggleCollapseLayer = (id: string) => {
     setCollapsedLayers(prev => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleChangeLayerGroup = (layerId: string, groupId: string) => {
+    setPlatformLayers(prev => prev.map(l => (l.id === layerId ? { ...l, groupId } : l)));
+  };
+
+  const handleCreatePlatformGroup = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newGroupName.trim();
+    if (!trimmed) return;
+    const id = sanitizeTagValue(trimmed);
+    const ns = sanitizeTagValue(newGroupNamespace.trim() || `platform-${id}`);
+    if (platformGroups.some(g => g.id === id)) return;
+    const colors: PlatformGroup['color'][] = ['indigo', 'sky', 'emerald', 'purple', 'amber'];
+    const nextGroup: PlatformGroup = {
+      id,
+      name: trimmed,
+      namespace: ns,
+      description: newGroupDesc.trim() || `Custom platform group (${ns})`,
+      color: colors[platformGroups.length % colors.length]
+    };
+    setPlatformGroups(prev => [...prev, nextGroup]);
+    setNewGroupName('');
+    setNewGroupNamespace('');
+    setNewGroupDesc('');
+    setIsAddingGroup(false);
   };
 
   // --- Step 2: Target-specific Configuration ---
@@ -577,7 +847,22 @@ export const DefineKubeInfraView = ({
   };
 
   const handleSelectComponent = (layerId: string, compIdx: number) => {
-    setPlatformLayers(prev => prev.map(l => l.id === layerId ? { ...l, selectedComponentIndex: compIdx } : l));
+    setPlatformLayers(prev => prev.map(l => {
+      if (l.id !== layerId) return l;
+      const current = getSelectedComponentIndices(l);
+      const exists = current.includes(compIdx);
+      let next: number[];
+      if (exists) {
+        next = current.length > 1 ? current.filter(i => i !== compIdx) : current;
+      } else {
+        next = [...current, compIdx].sort((a, b) => a - b);
+      }
+      return {
+        ...l,
+        selectedComponentIndices: next,
+        selectedComponentIndex: next[0] ?? 0
+      };
+    }));
   };
 
   const handleDeleteLayer = (layerId: string) => {
@@ -590,10 +875,16 @@ export const DefineKubeInfraView = ({
     setPlatformLayers(prev => prev.map(l => {
       if (l.id !== layerId) return l;
       const newComps = l.components.filter((_, i) => i !== compIdx);
+      const prevIndices = getSelectedComponentIndices(l);
+      const nextIndices = prevIndices
+        .filter(i => i !== compIdx)
+        .map(i => (i > compIdx ? i - 1 : i));
+      const safeIndices = nextIndices.length > 0 ? nextIndices : (newComps.length > 0 ? [0] : []);
       return {
         ...l,
         components: newComps,
-        selectedComponentIndex: Math.min(l.selectedComponentIndex, Math.max(0, newComps.length - 1))
+        selectedComponentIndices: safeIndices,
+        selectedComponentIndex: safeIndices[0] ?? 0
       };
     }));
   };
@@ -648,6 +939,7 @@ export const DefineKubeInfraView = ({
         return {
           ...l,
           components: [...l.components, newComp],
+          selectedComponentIndices: [...getSelectedComponentIndices(l), l.components.length],
           selectedComponentIndex: l.components.length
         };
       }));
@@ -759,18 +1051,43 @@ export const DefineKubeInfraView = ({
           engine: orchestrator,
           networking: { podCidr, serviceCidr }
         },
-        platformComponents: platformLayers.map(l => ({
-          layerId: l.id,
-          layerName: l.name,
-          enabled: l.enabled,
-          component: l.components[l.selectedComponentIndex] ? {
-            name: l.components[l.selectedComponentIndex].name,
-            version: l.components[l.selectedComponentIndex].version,
-            namespace: l.components[l.selectedComponentIndex].namespace,
-            image: l.components[l.selectedComponentIndex].image,
-            replicas: l.components[l.selectedComponentIndex].replicas
-          } : undefined
-        }))
+        platformGroups: platformGroups.map(g => ({
+          id: g.id,
+          name: g.name,
+          namespace: g.namespace,
+          capabilities: platformLayers.filter(l => l.enabled && (l.groupId || 'foundation') === g.id).map(l => l.id)
+        })),
+        platformComponents: platformLayers.map(l => {
+          const group = platformGroups.find(g => g.id === (l.groupId || 'foundation')) || platformGroups[0];
+          const groupNs = group?.namespace || 'platform-foundation';
+          const selectedComps = getSelectedComponentIndices(l)
+            .map(idx => l.components[idx])
+            .filter(Boolean);
+          const primary = selectedComps[0];
+          return {
+            layerId: l.id,
+            layerName: l.name,
+            platformGroup: group?.id || 'foundation',
+            namespace: groupNs,
+            enabled: l.enabled,
+            component: primary ? {
+              name: primary.name,
+              version: primary.version,
+              namespace: groupNs,
+              image: primary.image,
+              replicas: primary.replicas,
+              tags: getComponentDefaultTags(l, primary, group)
+            } : undefined,
+            components: selectedComps.map(c => ({
+              name: c.name,
+              version: c.version,
+              namespace: groupNs,
+              image: c.image,
+              replicas: c.replicas,
+              tags: getComponentDefaultTags(l, c, group)
+            }))
+          };
+        })
       }
     };
     return yaml.dump(doc, { indent: 2, lineWidth: -1 });
@@ -782,17 +1099,20 @@ export const DefineKubeInfraView = ({
     cloudAutoShutdown, cloudShutdownHour, cloudAllowedCidr, cloudStorageType,
     cloudStorageSize, selectedContainerId, activeContainer, containerHostEnv,
     containerNetworkMode, containerWorkspaceMount, containerSocketSharing,
-    containerBatteryThrottling, orchestrator, podCidr, serviceCidr, platformLayers
+    containerBatteryThrottling, orchestrator, podCidr, serviceCidr, platformLayers, platformGroups
   ]);
 
   // Generate provisioning script preview
   const generatedScript = useMemo(() => {
     const activeComponentsList = enabledPlatformLayers
-      .map(l => {
-        const c = l.components[l.selectedComponentIndex];
-        return c ? `  -> Deploying ${l.name} (${c.name} - ns: ${c.namespace || 'default'})...` : '';
+      .flatMap(l => {
+        const group = platformGroups.find(g => g.id === (l.groupId || 'foundation')) || platformGroups[0];
+        const groupNs = group?.namespace || 'platform-foundation';
+        return getSelectedComponentIndices(l)
+          .map(idx => l.components[idx])
+          .filter(Boolean)
+          .map(c => `  -> Deploying [${group?.name || 'Foundation'}] ${l.name} (${c.name} - ns: ${groupNs})...`);
       })
-      .filter(Boolean)
       .join('\n');
 
     if (infraType === 'cloud-vm') {
@@ -944,12 +1264,18 @@ echo "==> Ready for KubeSDK runtime connection!"
         privateRegistryUrl: privateRegistryUrl.trim() || undefined,
         podCidr,
         serviceCidr,
-        platformLayers: platformLayers.map(l => ({
-          id: l.id,
-          name: l.name,
-          enabled: l.enabled,
-          selectedComponent: l.components[l.selectedComponentIndex] || l.components[0]
-        }))
+        platformLayers: platformLayers.map(l => {
+          const selectedComps = getSelectedComponentIndices(l)
+            .map(idx => l.components[idx])
+            .filter(Boolean);
+          return {
+            id: l.id,
+            name: l.name,
+            enabled: l.enabled,
+            selectedComponent: selectedComps[0] || l.components[0],
+            selectedComponents: selectedComps
+          };
+        })
       };
 
       const res = await fetch('/api/cluster/offline-package', {
@@ -1109,13 +1435,26 @@ echo "==> Ready for KubeSDK runtime connection!"
       setPlatformLayers(prev => prev.map(layer => {
         const matching = spec.platformComponents.find((p: any) => p.layerId === layer.id || p.layerName === layer.name);
         if (!matching) return layer;
-        const compIdx = matching.component?.name 
-          ? layer.components.findIndex(c => c.name.toLowerCase() === matching.component.name.toLowerCase())
-          : layer.selectedComponentIndex;
+        const matchedIndices: number[] = [];
+        if (Array.isArray(matching.components)) {
+          matching.components.forEach((mc: any) => {
+            if (mc?.name) {
+              const idx = layer.components.findIndex(c => c.name.toLowerCase() === String(mc.name).toLowerCase());
+              if (idx >= 0 && !matchedIndices.includes(idx)) matchedIndices.push(idx);
+            }
+          });
+        }
+        if (matchedIndices.length === 0 && matching.component?.name) {
+          const compIdx = layer.components.findIndex(c => c.name.toLowerCase() === String(matching.component.name).toLowerCase());
+          if (compIdx >= 0) matchedIndices.push(compIdx);
+        }
+        const fallback = getSelectedComponentIndices(layer);
+        const finalIndices = matchedIndices.length > 0 ? matchedIndices : fallback;
         return {
           ...layer,
           enabled: matching.enabled !== undefined ? matching.enabled : layer.enabled,
-          selectedComponentIndex: compIdx >= 0 ? compIdx : layer.selectedComponentIndex
+          selectedComponentIndices: finalIndices,
+          selectedComponentIndex: finalIndices[0] ?? layer.selectedComponentIndex
         };
       }));
     }
@@ -1443,7 +1782,12 @@ echo "==> Ready for KubeSDK runtime connection!"
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setInfraType(item.id)}
+                      onClick={() => {
+                        setInfraType(item.id);
+                        if (item.id === 'cloud-vm' || item.id === 'docker-cluster') {
+                          setIsAirgap(false);
+                        }
+                      }}
                       className={cn(
                         "p-5 rounded-2xl border-2 text-left transition-all flex flex-col justify-between gap-3 relative cursor-pointer",
                         isSelected
@@ -1477,15 +1821,23 @@ echo "==> Ready for KubeSDK runtime connection!"
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-[#1A1A1A] uppercase tracking-wider">Deployment Network Mode</h4>
-                  <p className="text-xs text-[#6C757D]">Choose whether to build an offline standalone package or connect directly to online cloud services.</p>
+                  <p className="text-xs text-[#6C757D]">
+                    {isOfflineDisabled
+                      ? 'Offline / Air-Gapped mode is disabled for Cloud Instances and Virtual Containers.'
+                      : 'Choose whether to build an offline standalone package or connect directly to online cloud services.'}
+                  </p>
                 </div>
                 <div className="flex items-center bg-white p-1 rounded-xl border border-gray-200 shadow-xs">
                   <button
                     type="button"
-                    onClick={() => setIsAirgap(true)}
+                    disabled={isOfflineDisabled}
+                    onClick={() => { if (!isOfflineDisabled) setIsAirgap(true); }}
+                    title={isOfflineDisabled ? 'Offline mode is unavailable for Cloud and Virtual Containers' : 'Build air-gapped offline bundle'}
                     className={cn(
                       "px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5",
-                      isAirgap ? "bg-amber-600 text-white shadow-sm" : "text-[#6C757D] hover:text-[#1A1A1A]"
+                      isOfflineDisabled
+                        ? "opacity-40 cursor-not-allowed text-gray-400 bg-gray-100"
+                        : isAirgap ? "bg-amber-600 text-white shadow-sm" : "text-[#6C757D] hover:text-[#1A1A1A]"
                     )}
                   >
                     <ShieldCheck size={14} />
@@ -2267,6 +2619,102 @@ echo "==> Ready for KubeSDK runtime connection!"
               </div>
             </div>
 
+            {/* Platform Layer Groups & Namespace Organization */}
+            <div className="p-4 bg-gradient-to-r from-slate-50 to-indigo-50/40 rounded-2xl border border-indigo-100 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-bold text-[#1A1A1A] uppercase tracking-wider flex items-center gap-1.5">
+                    <Layers size={14} className="text-indigo-600" />
+                    <span>Platform Layer Groups (Shared Namespaces &amp; Metadata Tags)</span>
+                  </h4>
+                  <p className="text-[11px] text-[#6C757D]">
+                    Group capabilities under Foundation, Infra, Service, or Custom platform layers so related workloads share a clean namespace and automatic metadata tags.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsAddingGroup(v => !v)}
+                  className="px-3 py-1.5 bg-white hover:bg-indigo-50 text-indigo-700 text-[11px] font-bold rounded-xl border border-indigo-200 shadow-xs flex items-center gap-1 shrink-0"
+                >
+                  <Plus size={12} />
+                  <span>New Platform Group</span>
+                </button>
+              </div>
+
+              {isAddingGroup && (
+                <form onSubmit={handleCreatePlatformGroup} className="p-3 bg-white rounded-xl border border-indigo-200 grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#495057] mb-1">Group Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={newGroupName}
+                      onChange={e => setNewGroupName(e.target.value)}
+                      placeholder="e.g. Data Platform"
+                      className="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#495057] mb-1">Target Namespace</label>
+                    <input
+                      type="text"
+                      value={newGroupNamespace}
+                      onChange={e => setNewGroupNamespace(e.target.value)}
+                      placeholder="e.g. platform-data"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#495057] mb-1">Description</label>
+                    <input
+                      type="text"
+                      value={newGroupDesc}
+                      onChange={e => setNewGroupDesc(e.target.value)}
+                      placeholder="Optional description"
+                      className="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg"
+                    >
+                      Create Group
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingGroup(false)}
+                      className="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-lg"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {platformGroups.map(group => {
+                  const mappedLayers = platformLayers.filter(l => (l.groupId || 'foundation') === group.id);
+                  const enabledMapped = mappedLayers.filter(l => l.enabled);
+                  return (
+                    <div key={group.id} className="p-3 bg-white rounded-xl border border-gray-200 shadow-xs space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-extrabold text-[#1A1A1A]">{group.name}</span>
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
+                          ns: {group.namespace}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#6C757D] line-clamp-1">{group.description}</p>
+                      <div className="text-[10px] font-mono text-gray-500 pt-1 border-t border-gray-100 flex items-center justify-between">
+                        <span>{mappedLayers.length} capabilities</span>
+                        <span className="text-emerald-700 font-bold">{enabledMapped.length} enabled</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Filter toolbar & stats matching Capability Registry */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
               <div className="flex items-center gap-3 text-xs text-[#6C757D] flex-wrap">
@@ -2338,7 +2786,9 @@ echo "==> Ready for KubeSDK runtime connection!"
                   return layer.id === layerFilter;
                 })
                 .map((layer) => {
-                  const activeComp = layer.components[layer.selectedComponentIndex] || layer.components[0];
+                  const selectedIndices = getSelectedComponentIndices(layer);
+                  const selectedComps = selectedIndices.map(idx => layer.components[idx]).filter(Boolean);
+                  const activeComp = selectedComps[0] || layer.components[0];
                   const isCollapsed = !!collapsedLayers[layer.id];
                   const borderLeft = LAYER_BORDER_COLORS[layer.id] || 'border-l-indigo-500';
                   const bgGradient = LAYER_BG_GRADIENTS[layer.id] || 'from-indigo-500/5 to-white';
@@ -2418,10 +2868,14 @@ echo "==> Ready for KubeSDK runtime connection!"
                                 <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider font-mono">
                                   {layer.components.length} Component{layer.components.length !== 1 ? 's' : ''}
                                 </span>
-                                {layer.enabled && activeComp && (
+                                {layer.enabled && selectedComps.length > 0 && (
                                   <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-xs">
                                     <CheckCircle2 size={11} className="text-emerald-600 animate-pulse" />
-                                    <span>Active: {activeComp.name}</span>
+                                    <span>
+                                      {selectedComps.length === 1
+                                        ? `Active: ${activeComp.name}`
+                                        : `Active (${selectedComps.length}): ${selectedComps.map(c => c.name).join(' + ')}`}
+                                    </span>
                                   </span>
                                 )}
                               </div>
@@ -2429,7 +2883,23 @@ echo "==> Ready for KubeSDK runtime connection!"
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-3" onClick={e => e.stopPropagation()}>
+                          <div className="flex items-center gap-2.5 flex-wrap" onClick={e => e.stopPropagation()}>
+                            <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-lg px-2 py-1 shadow-xs">
+                              <span className="text-[10px] font-bold text-gray-400 uppercase">Group:</span>
+                              <select
+                                value={layer.groupId || 'foundation'}
+                                onChange={(e) => handleChangeLayerGroup(layer.id, e.target.value)}
+                                className="text-[11px] font-bold text-indigo-700 bg-transparent outline-none cursor-pointer"
+                                title="Assign capability to a Platform Layer Group"
+                              >
+                                {platformGroups.map(g => (
+                                  <option key={g.id} value={g.id}>
+                                    {g.name} ({g.namespace})
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
                             <button
                               type="button"
                               onClick={() => handleOpenAddPlatformModal('component', layer.id)}
@@ -2467,10 +2937,14 @@ echo "==> Ready for KubeSDK runtime connection!"
                         {/* Expandable Pallet Content */}
                         {!isCollapsed && layer.enabled && (
                           <div className="space-y-4 pt-3 border-t border-gray-100">
+                            <div className="flex items-center justify-between text-[11px] text-[#6C757D]">
+                              <span>Multi-select enabled: click cards to include one or more components in this layer.</span>
+                              <span className="font-mono font-bold text-indigo-700">{selectedIndices.length} selected</span>
+                            </div>
                             {/* Component Cards Grid - 3 Columns with ample width so titles are never clipped */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                               {layer.components.map((comp, cIdx) => {
-                                const isSelected = layer.selectedComponentIndex === cIdx;
+                                const isSelected = selectedIndices.includes(cIdx);
                                 return (
                                   <div
                                     key={comp.name}
@@ -2539,11 +3013,24 @@ echo "==> Ready for KubeSDK runtime connection!"
                                     </p>
 
                                     <div className="flex items-center gap-1.5 pt-2 border-t border-gray-100 text-[10px] font-mono text-gray-500 flex-wrap">
-                                      {comp.namespace && (
-                                        <span className="bg-gray-50 px-1.5 py-0.5 rounded border border-gray-100 text-indigo-700 font-bold">
-                                          ns: {comp.namespace}
-                                        </span>
-                                      )}
+                                      {(() => {
+                                        const layerGroup = platformGroups.find(g => g.id === (layer.groupId || 'foundation')) || platformGroups[0];
+                                        const resolvedNs = layerGroup?.namespace || comp.namespace || 'platform-foundation';
+                                        const tags = getComponentDefaultTags(layer, comp, layerGroup);
+                                        return (
+                                          <>
+                                            <span className="bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100 text-indigo-700 font-bold">
+                                              ns: {resolvedNs}
+                                            </span>
+                                            <span className="bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-100 text-emerald-700 font-bold">
+                                              group: {tags['kubesdk.dev/platform-group']}
+                                            </span>
+                                            <span className="bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200 text-slate-600">
+                                              cap: {tags['kubesdk.dev/capability']}
+                                            </span>
+                                          </>
+                                        );
+                                      })()}
                                       {comp.port && (
                                         <span className="bg-gray-50 px-1.5 py-0.5 rounded border border-gray-100">
                                           port: {comp.port}
@@ -2767,6 +3254,349 @@ echo "==> Ready for KubeSDK runtime connection!"
           </motion.div>
         )}
 
+        {/* Step 7: Choose Runtime, Deploy & Verify Components */}
+        {currentStep === 6 && (
+          <motion.div
+            key="step-connect-provision"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="space-y-6"
+          >
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-bold text-[#1A1A1A]">7. Choose Deployment Runtime & Provision Cluster</h3>
+                <p className="text-xs text-[#6C757D] mt-0.5">
+                  Select where to deploy (Docker Desktop, Rancher Desktop, Oracle VM, or Online API), wait for all platform components to come up & running, then open KubeView manually.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className={cn(
+                  "px-3 py-1 rounded-full text-xs font-bold border",
+                  provisionState === 'completed'
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    : provisionState === 'error'
+                      ? "bg-red-50 text-red-700 border-red-200"
+                      : provisionState === 'deploying'
+                        ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                        : "bg-gray-100 text-gray-700 border-gray-200"
+                )}>
+                  Status: {provisionState.toUpperCase()}
+                </span>
+              </div>
+            </div>
+
+            {/* Runtime Target Selector */}
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-[#495057] uppercase tracking-wider">How would you like to deploy?</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {[
+                  {
+                    id: 'docker-desktop' as const,
+                    title: 'Docker Desktop',
+                    desc: 'Docker Desktop K8s or k3d cluster on Docker',
+                    detected: detectedTools ? (detectedTools.docker || detectedTools.k3d) : undefined,
+                    badge: detectedTools?.k3d ? 'Docker + k3d Ready' : 'Docker',
+                    icon: <Container size={20} className="text-sky-600" />
+                  },
+                  {
+                    id: 'rancher-desktop' as const,
+                    title: 'Rancher Desktop',
+                    desc: 'Local k3s/containerd via Rancher Desktop',
+                    detected: detectedTools ? detectedTools.rancherDesktop : undefined,
+                    badge: detectedTools?.rancherDesktop ? 'rdctl Detected' : 'Local Context',
+                    icon: <Box size={20} className="text-indigo-600" />
+                  },
+                  {
+                    id: 'oracle-vm' as const,
+                    title: 'Oracle VM / VirtualBox',
+                    desc: 'VirtualBox VM cluster or local VM endpoint',
+                    detected: detectedTools ? detectedTools.virtualbox : undefined,
+                    badge: detectedTools?.virtualbox ? 'VBoxManage Detected' : 'VM Endpoint',
+                    icon: <Server size={20} className="text-amber-600" />
+                  },
+                  {
+                    id: 'online-api' as const,
+                    title: 'Online / Remote API',
+                    desc: 'Cloud EKS/GKE/AKS or remote API server',
+                    detected: true,
+                    badge: 'HTTPS + Token',
+                    icon: <Globe size={20} className="text-emerald-600" />
+                  }
+                ].map(rt => {
+                  const isSelected = deployRuntime === rt.id;
+                  return (
+                    <button
+                      key={rt.id}
+                      type="button"
+                      onClick={() => {
+                        setDeployRuntime(rt.id);
+                        const match = detectedContexts.find(c => c.runtimeGuess === rt.id);
+                        if (match) {
+                          setSelectedContextName(match.name);
+                          setConnectClusterName(match.name);
+                        }
+                      }}
+                      className={cn(
+                        "p-4 rounded-2xl border-2 text-left transition-all flex flex-col justify-between gap-2.5",
+                        isSelected
+                          ? "bg-indigo-50/40 border-indigo-600 shadow-sm ring-2 ring-indigo-500/20"
+                          : "bg-white border-gray-200 hover:border-indigo-300"
+                      )}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="p-2 rounded-xl bg-white border border-gray-100 shadow-xs">{rt.icon}</div>
+                        {isSelected && <CheckCircle2 size={16} className="text-indigo-600" />}
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold text-[#1A1A1A]">{rt.title}</h4>
+                        <p className="text-[11px] text-[#6C757D] mt-0.5">{rt.desc}</p>
+                      </div>
+                      <span className={cn(
+                        "text-[10px] font-mono font-bold px-2 py-0.5 rounded-md self-start",
+                        rt.detected ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-600"
+                      )}>
+                        {rt.badge}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Runtime Configuration */}
+            <div className="p-5 bg-gray-50 rounded-2xl border border-gray-200 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#495057] mb-1">Target Cluster Name</label>
+                  <input
+                    type="text"
+                    value={connectClusterName}
+                    onChange={(e) => setConnectClusterName(e.target.value)}
+                    placeholder="e.g. k3d-kttm-engine or kubesdk-dev"
+                    className="w-full px-3.5 py-2 text-xs bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                {deployRuntime !== 'online-api' && detectedContexts.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-bold text-[#495057] mb-1">Local Kubeconfig Context</label>
+                    <select
+                      value={selectedContextName}
+                      onChange={(e) => {
+                        setSelectedContextName(e.target.value);
+                        if (e.target.value) setConnectClusterName(e.target.value);
+                      }}
+                      className="w-full px-3.5 py-2 text-xs bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="">Auto-detect matching context</option>
+                      {detectedContexts.map(ctx => (
+                        <option key={ctx.name} value={ctx.name}>
+                          {ctx.name} ({ctx.server})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {(deployRuntime === 'online-api' || deployRuntime === 'oracle-vm') && (
+                  <div>
+                    <label className="block text-xs font-bold text-[#495057] mb-1">
+                      Kubernetes API Server URL {deployRuntime === 'oracle-vm' ? '(optional if kubeconfig context selected)' : ''}
+                    </label>
+                    <input
+                      type="text"
+                      value={connectApiServerUrl}
+                      onChange={(e) => setConnectApiServerUrl(e.target.value)}
+                      placeholder="https://127.0.0.1:6443"
+                      className="w-full px-3.5 py-2 text-xs font-mono bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {deployRuntime === 'docker-desktop' && detectedTools?.k3d && (
+                <label className="flex items-center gap-2 text-xs text-[#1A1A1A] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={createNewK3d}
+                    onChange={(e) => setCreateNewK3d(e.target.checked)}
+                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>Create a fresh <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-gray-200">k3d</code> cluster on Docker Desktop before deploying components (leave unchecked to use an existing running cluster)</span>
+                </label>
+              )}
+
+              {(deployRuntime === 'online-api' || deployRuntime === 'oracle-vm') && (
+                <div>
+                  <label className="block text-xs font-bold text-[#495057] mb-1">ServiceAccount Bearer Token (optional for Cloud IAM / local context)</label>
+                  <input
+                    type="password"
+                    value={connectBearerToken}
+                    onChange={(e) => setConnectBearerToken(e.target.value)}
+                    placeholder="eyJhbGciOiJSUzI1NiIsImtpZCI6..."
+                    className="w-full px-3.5 py-2 text-xs font-mono bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+              )}
+
+              <div className="flex items-center justify-between pt-2">
+                <div className="text-xs text-[#6C757D]">
+                  Runtime: <span className="font-bold text-[#1A1A1A]">{deployRuntime.toUpperCase()}</span> • Layers: <span className="font-bold text-indigo-700">{enabledPlatformLayers.length} enabled</span>
+                  {deployPhase && <span className="ml-2 text-indigo-600 font-medium">• {deployPhase}</span>}
+                </div>
+                <button
+                  type="button"
+                  disabled={provisionState === 'deploying'}
+                  onClick={handleConnectAndProvision}
+                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-md flex items-center gap-2 disabled:opacity-50"
+                >
+                  {provisionState === 'deploying' ? (
+                    <>
+                      <RefreshCw size={14} className="animate-spin" />
+                      <span>Deploying & Waiting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play size={14} />
+                      <span>Deploy Cluster & Components</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Real Component Deployment Status Table */}
+            {componentStatuses.length > 0 && (
+              <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-xs">
+                <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#1A1A1A]">Platform Components Live Deployment Status</span>
+                  <span className="text-[11px] font-mono text-[#6C757D]">
+                    {componentStatuses.filter(c => c.status === 'running').length} / {componentStatuses.length} Up & Running
+                  </span>
+                </div>
+                <div className="divide-y divide-gray-100">
+                  {componentStatuses.map((comp, idx) => (
+                    <div key={`${comp.layerId}-${comp.name}-${idx}`} className="px-4 py-3 flex items-center justify-between gap-4 text-xs">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-[#1A1A1A]">{comp.name}</span>
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">{comp.layerName}</span>
+                          <span className="text-[10px] font-mono text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">ns: {comp.namespace}</span>
+                        </div>
+                        <p className="text-[11px] text-[#6C757D] mt-0.5">{comp.message}</p>
+                      </div>
+                      <span className={cn(
+                        "px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 flex items-center gap-1",
+                        comp.status === 'running' ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : comp.status === 'deploying' ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                            : comp.status === 'failed' ? "bg-red-50 text-red-700 border border-red-200"
+                              : "bg-gray-100 text-gray-600 border border-gray-200"
+                      )}>
+                        {comp.status === 'deploying' && <RefreshCw size={11} className="animate-spin" />}
+                        {comp.status === 'running' && <CheckCircle2 size={11} />}
+                        {comp.status === 'failed' && <AlertCircle size={11} />}
+                        <span>
+                          {comp.status === 'running' ? 'Up & Running'
+                            : comp.status === 'deploying' ? 'Deploying...'
+                              : comp.status === 'failed' ? 'Failed'
+                                : 'Pending'}
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Live Provisioning & Connection Status Log */}
+            <div className="bg-slate-950 text-slate-200 rounded-2xl border border-slate-800 overflow-hidden">
+              <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Activity size={14} className="text-emerald-400" />
+                  <span className="text-xs font-bold font-mono">Live Deployment & Cluster Verification Log</span>
+                </div>
+              </div>
+              <div className="p-4 space-y-2 font-mono text-xs min-h-[150px] max-h-[240px] overflow-y-auto">
+                {provisionLogs.length === 0 ? (
+                  <div className="text-slate-500">Select your deployment runtime above and click "Deploy Cluster & Components"...</div>
+                ) : (
+                  provisionLogs.map((log, idx) => (
+                    <div key={idx} className="flex items-start gap-2.5">
+                      <span className="text-slate-500 shrink-0">[{log.ts}]</span>
+                      <span className={cn(
+                        "px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0",
+                        log.status === 'ok' ? "bg-emerald-950 text-emerald-400 border border-emerald-800"
+                          : log.status === 'error' ? "bg-red-950 text-red-400 border border-red-800"
+                            : "bg-indigo-950 text-indigo-300 border border-indigo-800"
+                      )}>
+                        {log.step}
+                      </span>
+                      <span className={log.status === 'error' ? 'text-red-300' : 'text-slate-200'}>{log.message}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {provisionError && (
+              <div className="p-4 bg-red-50 border border-red-200 rounded-2xl space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-red-800">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle size={16} className="text-red-600 shrink-0" />
+                    <span className="font-semibold">{provisionError}</span>
+                  </div>
+                  {aiAgentConfigured && (
+                    <button
+                      type="button"
+                      disabled={aiInvestigating}
+                      onClick={handleInvestigateDeployFailure}
+                      className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 shrink-0 disabled:opacity-50"
+                    >
+                      <Sparkles size={13} />
+                      <span>{aiInvestigating ? 'AI Investigating...' : `Ask AI (${aiAgentConfigured.name}) to Investigate & Fix`}</span>
+                    </button>
+                  )}
+                </div>
+                {aiInvestigationResult && (
+                  <div className="p-3 bg-white border border-indigo-200 rounded-xl text-xs text-[#1A1A1A] whitespace-pre-wrap leading-relaxed">
+                    <div className="font-bold text-indigo-700 mb-1 flex items-center gap-1.5">
+                      <Sparkles size={12} /> AI Root-Cause Investigation &amp; Suggested Fix
+                    </div>
+                    {aiInvestigationResult}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {provisionState === 'completed' && connectedClusterInfo && (
+              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <CheckCircle2 size={20} className="text-emerald-600 shrink-0" />
+                  <div>
+                    <h4 className="text-xs font-bold text-emerald-900">
+                      Cluster "{connectedClusterInfo.name}" & All Components Are Up and Running!
+                    </h4>
+                    <p className="text-[11px] text-emerald-700 mt-0.5">
+                      Kubernetes {connectedClusterInfo.version || 'Live'} • {connectedClusterInfo.nodes ?? 0} Nodes • {connectedClusterInfo.namespaces ?? 0} Namespaces • Click below when ready to inspect in KubeView.
+                    </p>
+                  </div>
+                </div>
+                {onClusterConnected && (
+                  <button
+                    type="button"
+                    onClick={() => onClusterConnected(connectedClusterInfo.id)}
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center gap-1.5 shrink-0"
+                  >
+                    <span>Open Cluster in KubeView</span>
+                    <ArrowRight size={14} />
+                  </button>
+                )}
+              </div>
+            )}
+          </motion.div>
+        )}
+
         {/* Footer Step Navigation Buttons */}
         <div className="flex items-center justify-between pt-6 border-t border-gray-200 mt-8">
           <button
@@ -2791,12 +3621,18 @@ echo "==> Ready for KubeSDK runtime connection!"
           ) : (
             <button
               type="button"
-              disabled={isDownloading}
-              onClick={handleDownloadPackage}
-              className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all shadow-md flex items-center gap-2"
+              disabled={provisionState === 'deploying'}
+              onClick={() => {
+                if (provisionState === 'completed' && connectedClusterInfo && onClusterConnected) {
+                  onClusterConnected(connectedClusterInfo.id);
+                } else {
+                  handleConnectAndProvision();
+                }
+              }}
+              className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all shadow-md flex items-center gap-2 disabled:opacity-50"
             >
-              <Download size={14} />
-              <span>Download Complete Package (.zip)</span>
+              {provisionState === 'completed' ? <ArrowRight size={14} /> : <Play size={14} />}
+              <span>{provisionState === 'completed' ? 'Open Cluster in KubeView' : 'Deploy Cluster & Components'}</span>
             </button>
           )}
         </div>

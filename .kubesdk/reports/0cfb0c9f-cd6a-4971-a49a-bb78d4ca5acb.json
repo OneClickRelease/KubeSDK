@@ -1,0 +1,637 @@
+{
+  "meta": {
+    "reportId": "0cfb0c9f-cd6a-4971-a49a-bb78d4ca5acb",
+    "version": 2,
+    "clusterName": "k3d-docker-desktop",
+    "timestamp": "2026-12-10T09:55:56.120Z",
+    "overallScore": 95,
+    "overallRating": "A",
+    "gateColor": "AMBER",
+    "qualityGate": "WARN",
+    "findingsCount": 21,
+    "ignoredCount": 0
+  },
+  "ignoredFindingIds": [],
+  "scan": {
+    "scanId": "0cfb0c9f-cd6a-4971-a49a-bb78d4ca5acb",
+    "clusterName": "k3d-docker-desktop",
+    "timestamp": "2026-12-10T09:55:56.120Z",
+    "namespaceFilter": [],
+    "resourceFilter": [],
+    "totalDurationMs": 12502.13,
+    "analyzerStats": [
+      {
+        "analyzer": "podAnalyzer",
+        "durationMs": 0.19,
+        "findingsCount": 0,
+        "status": "completed"
+      },
+      {
+        "analyzer": "pvcAnalyzer",
+        "durationMs": 0.02,
+        "findingsCount": 0,
+        "status": "completed"
+      },
+      {
+        "analyzer": "rsAnalyzer",
+        "durationMs": 0,
+        "findingsCount": 0,
+        "status": "completed"
+      },
+      {
+        "analyzer": "deploymentAnalyzer",
+        "durationMs": 0.02,
+        "findingsCount": 0,
+        "status": "completed"
+      },
+      {
+        "analyzer": "serviceAnalyzer",
+        "durationMs": 0,
+        "findingsCount": 0,
+        "status": "completed"
+      },
+      {
+        "analyzer": "eventAnalyzer",
+        "durationMs": 0.05,
+        "findingsCount": 13,
+        "status": "completed"
+      },
+      {
+        "analyzer": "ingressAnalyzer",
+        "durationMs": 0,
+        "findingsCount": 0,
+        "status": "completed"
+      },
+      {
+        "analyzer": "statefulSetAnalyzer",
+        "durationMs": 0,
+        "findingsCount": 0,
+        "status": "completed"
+      },
+      {
+        "analyzer": "jobAnalyzer",
+        "durationMs": 0,
+        "findingsCount": 0,
+        "status": "completed"
+      },
+      {
+        "analyzer": "cronJobAnalyzer",
+        "durationMs": 0,
+        "findingsCount": 0,
+        "status": "completed"
+      },
+      {
+        "analyzer": "nodeAnalyzer",
+        "durationMs": 0.02,
+        "findingsCount": 0,
+        "status": "completed"
+      },
+      {
+        "analyzer": "mutatingWebhookAnalyzer",
+        "durationMs": 0,
+        "findingsCount": 0,
+        "status": "completed"
+      },
+      {
+        "analyzer": "validatingWebhookAnalyzer",
+        "durationMs": 0,
+        "findingsCount": 0,
+        "status": "completed"
+      },
+      {
+        "analyzer": "configMapAnalyzer",
+        "durationMs": 0,
+        "findingsCount": 0,
+        "status": "completed"
+      }
+    ],
+    "findings": [
+      {
+        "id": "event-default-k3d-docker-desktop-server-0.18efdba976c938b7",
+        "analyzer": "eventAnalyzer",
+        "severity": "warning",
+        "resourceId": "Event/default/k3d-docker-desktop-server-0.18efdba976c938b7",
+        "kind": "Event",
+        "namespace": "default",
+        "rawError": "Warning Event (PossibleMemoryBackedVolumesOnDisk): The tmpfs noswap option is not supported. Memory-backed volumes (e.g. secrets, emptyDirs, etc.) might be swapped to disk and should no longer be considered secure.",
+        "docsUrl": "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+        "sanitizedPayload": "Warning Event (PossibleMemoryBackedVolumesOnDisk): The tmpfs noswap option is not supported. Memory-backed volumes (e.g. secrets, emptyDirs, etc.) might be swapped to disk and should no longer be considered secure.",
+        "rootCauseExplanation": "Detected anomaly: Warning Event (PossibleMemoryBackedVolumesOnDisk): The tmpfs noswap option is not supported. Memory-backed volumes (e.g. secrets, emptyDirs, etc.) might be swapped to disk and should no longer be considered secure.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "event-default-k3d-docker-desktop-server-0.18efdba9782cf4e9",
+        "analyzer": "eventAnalyzer",
+        "severity": "warning",
+        "resourceId": "Event/default/k3d-docker-desktop-server-0.18efdba9782cf4e9",
+        "kind": "Event",
+        "namespace": "default",
+        "rawError": "Warning Event (InvalidDiskCapacity): invalid capacity 0 on image filesystem",
+        "docsUrl": "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+        "sanitizedPayload": "Warning Event (InvalidDiskCapacity): invalid capacity 0 on image filesystem",
+        "rootCauseExplanation": "Detected anomaly: Warning Event (InvalidDiskCapacity): invalid capacity 0 on image filesystem",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "event-default-kubesdk-database-cloudnativepg-postgresql-svc.18efdbb8f8d243c0",
+        "analyzer": "eventAnalyzer",
+        "severity": "warning",
+        "resourceId": "Event/default/kubesdk-database-cloudnativepg-postgresql-svc.18efdbb8f8d243c0",
+        "kind": "Event",
+        "namespace": "default",
+        "rawError": "Warning Event (FailedToCreateEndpoint): Failed to create endpoint for service platform-infra/kubesdk-database-cloudnativepg-postgresql-svc: endpoints \"kubesdk-database-cloudnativepg-postgresql-svc\" already exists",
+        "docsUrl": "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+        "sanitizedPayload": "Warning Event (FailedToCreateEndpoint): Failed to create endpoint for service platform-infra/kubesdk-database-cloudnativepg-postgresql-svc: endpoints \"kubesdk-database-cloudnativepg-postgresql-svc\" already exists",
+        "rootCauseExplanation": "Detected anomaly: Warning Event (FailedToCreateEndpoint): Failed to create endpoint for service platform-infra/kubesdk-database-cloudnativepg-postgresql-svc: endpoints \"kubesdk-database-cloudnativepg-postgresql-svc\" already exists",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "event-kube-system-coredns-8db54c48d-hlxzx.18efdbab18f5f396",
+        "analyzer": "eventAnalyzer",
+        "severity": "warning",
+        "resourceId": "Event/kube-system/coredns-8db54c48d-hlxzx.18efdbab18f5f396",
+        "kind": "Event",
+        "namespace": "kube-system",
+        "rawError": "Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"6a87fa281209188e42f79f1f56b09b2ae8c538ffe6ef9c05076dc7f20e534306\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "docsUrl": "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+        "sanitizedPayload": "Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"6a87fa281209188e42f79f1f56b09b2ae8c538ffe6ef9c05076dc7f20e534306\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "rootCauseExplanation": "Detected anomaly: Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"6a87fa281209188e42f79f1f56b09b2ae8c538ffe6ef9c05076dc7f20e534306\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "event-kube-system-helm-install-traefik-crd-96f27.18efdbabf8952990",
+        "analyzer": "eventAnalyzer",
+        "severity": "warning",
+        "resourceId": "Event/kube-system/helm-install-traefik-crd-96f27.18efdbabf8952990",
+        "kind": "Event",
+        "namespace": "kube-system",
+        "rawError": "Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"3852e4579066fbdae73db94223209ff023ced4b7c991a3c0d48a565e798296b6\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "docsUrl": "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+        "sanitizedPayload": "Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"3852e4579066fbdae73db94223209ff023ced4b7c991a3c0d48a565e798296b6\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "rootCauseExplanation": "Detected anomaly: Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"3852e4579066fbdae73db94223209ff023ced4b7c991a3c0d48a565e798296b6\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "event-kube-system-helm-install-traefik-vvfbt.18efdbabf87dfe93",
+        "analyzer": "eventAnalyzer",
+        "severity": "warning",
+        "resourceId": "Event/kube-system/helm-install-traefik-vvfbt.18efdbabf87dfe93",
+        "kind": "Event",
+        "namespace": "kube-system",
+        "rawError": "Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"70a4d709af1c11230930ec971a29ff44a5432e5b439464666541ed2aaff48e4f\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "docsUrl": "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+        "sanitizedPayload": "Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"70a4d709af1c11230930ec971a29ff44a5432e5b439464666541ed2aaff48e4f\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "rootCauseExplanation": "Detected anomaly: Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"70a4d709af1c11230930ec971a29ff44a5432e5b439464666541ed2aaff48e4f\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "event-kube-system-local-path-provisioner-5d9d9885bc-rsttz.18efdbab18e172ba",
+        "analyzer": "eventAnalyzer",
+        "severity": "warning",
+        "resourceId": "Event/kube-system/local-path-provisioner-5d9d9885bc-rsttz.18efdbab18e172ba",
+        "kind": "Event",
+        "namespace": "kube-system",
+        "rawError": "Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"5d89409a9618715db8af998c812b2b3e00e45884761368ea98915c890bf7c1e8\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "docsUrl": "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+        "sanitizedPayload": "Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"5d89409a9618715db8af998c812b2b3e00e45884761368ea98915c890bf7c1e8\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "rootCauseExplanation": "Detected anomaly: Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"5d89409a9618715db8af998c812b2b3e00e45884761368ea98915c890bf7c1e8\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "event-kube-system-metrics-server-786d997795-nd7pq.18efdbab2e392e62",
+        "analyzer": "eventAnalyzer",
+        "severity": "warning",
+        "resourceId": "Event/kube-system/metrics-server-786d997795-nd7pq.18efdbab2e392e62",
+        "kind": "Event",
+        "namespace": "kube-system",
+        "rawError": "Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"ca916a3012b220b570a6d7e8cb84b11aee7aa22a64e712369865cb89a9044626\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "docsUrl": "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+        "sanitizedPayload": "Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"ca916a3012b220b570a6d7e8cb84b11aee7aa22a64e712369865cb89a9044626\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "rootCauseExplanation": "Detected anomaly: Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"ca916a3012b220b570a6d7e8cb84b11aee7aa22a64e712369865cb89a9044626\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "event-kube-system-metrics-server-786d997795-nd7pq.18efdbb0b755a14b",
+        "analyzer": "eventAnalyzer",
+        "severity": "warning",
+        "resourceId": "Event/kube-system/metrics-server-786d997795-nd7pq.18efdbb0b755a14b",
+        "kind": "Event",
+        "namespace": "kube-system",
+        "rawError": "Warning Event (Unhealthy): Readiness probe failed: Get \"https://10.42.0.3:10250/readyz\": dial tcp 10.42.0.3:10250: connect: connection refused",
+        "docsUrl": "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+        "sanitizedPayload": "Warning Event (Unhealthy): Readiness probe failed: Get \"https://10.42.0.3:10250/readyz\": dial tcp 10.42.0.3:10250: connect: connection refused",
+        "rootCauseExplanation": "Detected anomaly: Warning Event (Unhealthy): Readiness probe failed: Get \"https://10.42.0.3:10250/readyz\": dial tcp 10.42.0.3:10250: connect: connection refused",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "event-kube-system-metrics-server-786d997795-nd7pq.18efdbb0f33dd23d",
+        "analyzer": "eventAnalyzer",
+        "severity": "warning",
+        "resourceId": "Event/kube-system/metrics-server-786d997795-nd7pq.18efdbb0f33dd23d",
+        "kind": "Event",
+        "namespace": "kube-system",
+        "rawError": "Warning Event (Unhealthy): Readiness probe failed: HTTP probe failed with statuscode: 500",
+        "docsUrl": "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+        "sanitizedPayload": "Warning Event (Unhealthy): Readiness probe failed: HTTP probe failed with statuscode: 500",
+        "rootCauseExplanation": "Detected anomaly: Warning Event (Unhealthy): Readiness probe failed: HTTP probe failed with statuscode: 500",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "event-platform-foundation-kubesdk-ingress-traefik-ingress-7d55896c-2dm6z.18efdbabed8e078f",
+        "analyzer": "eventAnalyzer",
+        "severity": "warning",
+        "resourceId": "Event/platform-foundation/kubesdk-ingress-traefik-ingress-7d55896c-2dm6z.18efdbabed8e078f",
+        "kind": "Event",
+        "namespace": "platform-foundation",
+        "rawError": "Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"d97caa97de9a747fde35f0fbfe1dba946f9163d4b35bc5f11d88ed4ae3d87ca3\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "docsUrl": "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+        "sanitizedPayload": "Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"d97caa97de9a747fde35f0fbfe1dba946f9163d4b35bc5f11d88ed4ae3d87ca3\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "rootCauseExplanation": "Detected anomaly: Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"d97caa97de9a747fde35f0fbfe1dba946f9163d4b35bc5f11d88ed4ae3d87ca3\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "event-platform-foundation-kubesdk-ingress-traefik-ingress-7d55896c-xz2jw.18efdbabeda681ac",
+        "analyzer": "eventAnalyzer",
+        "severity": "warning",
+        "resourceId": "Event/platform-foundation/kubesdk-ingress-traefik-ingress-7d55896c-xz2jw.18efdbabeda681ac",
+        "kind": "Event",
+        "namespace": "platform-foundation",
+        "rawError": "Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"3fe349d9aade4590e6f158e934a9aa568e2be1de809166a054e5aa93a8247fab\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "docsUrl": "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+        "sanitizedPayload": "Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"3fe349d9aade4590e6f158e934a9aa568e2be1de809166a054e5aa93a8247fab\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "rootCauseExplanation": "Detected anomaly: Warning Event (FailedCreatePodSandBox): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"3fe349d9aade4590e6f158e934a9aa568e2be1de809166a054e5aa93a8247fab\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "event-platform-infra-kubesdk-database-cloudnativepg-postgresql-svc.18efdbb8f7d097b9",
+        "analyzer": "eventAnalyzer",
+        "severity": "warning",
+        "resourceId": "Event/platform-infra/kubesdk-database-cloudnativepg-postgresql-svc.18efdbb8f7d097b9",
+        "kind": "Event",
+        "namespace": "platform-infra",
+        "rawError": "Warning Event (ClusterIPNotAllocated): Cluster IP [IPv4]: 10.43.236.231 is not allocated; repairing",
+        "docsUrl": "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+        "sanitizedPayload": "Warning Event (ClusterIPNotAllocated): Cluster IP [IPv4]: 10.43.236.231 is not allocated; repairing",
+        "rootCauseExplanation": "Detected anomaly: Warning Event (ClusterIPNotAllocated): Cluster IP [IPv4]: 10.43.236.231 is not allocated; repairing",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "cross-cm-vol-kube-system-coredns-coredns",
+        "analyzer": "configMapAnalyzer",
+        "severity": "error",
+        "resourceId": "Deployment/kube-system/coredns",
+        "kind": "Deployment",
+        "namespace": "kube-system",
+        "rawError": "Deployment coredns mounts missing ConfigMap \"coredns\" in namespace kube-system.",
+        "docsUrl": "https://kubernetes.io/docs/concepts/configuration/configmap/",
+        "sanitizedPayload": "Deployment coredns mounts missing ConfigMap \"coredns\" in namespace <NS_1>.",
+        "rootCauseExplanation": "Detected anomaly: Deployment coredns mounts missing ConfigMap \"coredns\" in namespace kube-system.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "cross-cm-vol-kube-system-coredns-coredns-custom",
+        "analyzer": "configMapAnalyzer",
+        "severity": "error",
+        "resourceId": "Deployment/kube-system/coredns",
+        "kind": "Deployment",
+        "namespace": "kube-system",
+        "rawError": "Deployment coredns mounts missing ConfigMap \"coredns-custom\" in namespace kube-system.",
+        "docsUrl": "https://kubernetes.io/docs/concepts/configuration/configmap/",
+        "sanitizedPayload": "Deployment coredns mounts missing ConfigMap \"coredns-custom\" in namespace <NS_1>.",
+        "rootCauseExplanation": "Detected anomaly: Deployment coredns mounts missing ConfigMap \"coredns-custom\" in namespace kube-system.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "cross-cm-vol-kube-system-local-path-provisioner-local-path-config",
+        "analyzer": "configMapAnalyzer",
+        "severity": "error",
+        "resourceId": "Deployment/kube-system/local-path-provisioner",
+        "kind": "Deployment",
+        "namespace": "kube-system",
+        "rawError": "Deployment local-path-provisioner mounts missing ConfigMap \"local-path-config\" in namespace kube-system.",
+        "docsUrl": "https://kubernetes.io/docs/concepts/configuration/configmap/",
+        "sanitizedPayload": "Deployment local-path-provisioner mounts missing ConfigMap \"local-path-config\" in namespace <NS_1>.",
+        "rootCauseExplanation": "Detected anomaly: Deployment local-path-provisioner mounts missing ConfigMap \"local-path-config\" in namespace kube-system.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "cross-cm-vol-kube-system-coredns-8db54c48d-hlxzx-coredns",
+        "analyzer": "configMapAnalyzer",
+        "severity": "error",
+        "resourceId": "Pod/kube-system/coredns-8db54c48d-hlxzx",
+        "kind": "Pod",
+        "namespace": "kube-system",
+        "rawError": "Pod coredns-8db54c48d-hlxzx mounts missing ConfigMap \"coredns\" in namespace kube-system.",
+        "docsUrl": "https://kubernetes.io/docs/concepts/configuration/configmap/",
+        "sanitizedPayload": "Pod coredns-8db54c48d-hlxzx mounts missing ConfigMap \"coredns\" in namespace kube-system.",
+        "rootCauseExplanation": "Detected anomaly: Pod coredns-8db54c48d-hlxzx mounts missing ConfigMap \"coredns\" in namespace kube-system.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "cross-cm-vol-kube-system-coredns-8db54c48d-hlxzx-coredns-custom",
+        "analyzer": "configMapAnalyzer",
+        "severity": "error",
+        "resourceId": "Pod/kube-system/coredns-8db54c48d-hlxzx",
+        "kind": "Pod",
+        "namespace": "kube-system",
+        "rawError": "Pod coredns-8db54c48d-hlxzx mounts missing ConfigMap \"coredns-custom\" in namespace kube-system.",
+        "docsUrl": "https://kubernetes.io/docs/concepts/configuration/configmap/",
+        "sanitizedPayload": "Pod coredns-8db54c48d-hlxzx mounts missing ConfigMap \"coredns-custom\" in namespace kube-system.",
+        "rootCauseExplanation": "Detected anomaly: Pod coredns-8db54c48d-hlxzx mounts missing ConfigMap \"coredns-custom\" in namespace kube-system.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "cross-cm-vol-kube-system-helm-install-traefik-crd-96f27-chart-content-traefik-crd",
+        "analyzer": "configMapAnalyzer",
+        "severity": "error",
+        "resourceId": "Pod/kube-system/helm-install-traefik-crd-96f27",
+        "kind": "Pod",
+        "namespace": "kube-system",
+        "rawError": "Pod helm-install-traefik-crd-96f27 mounts missing ConfigMap \"chart-content-traefik-crd\" in namespace kube-system.",
+        "docsUrl": "https://kubernetes.io/docs/concepts/configuration/configmap/",
+        "sanitizedPayload": "Pod helm-install-traefik-crd-96f27 mounts missing ConfigMap \"chart-content-traefik-crd\" in namespace kube-system.",
+        "rootCauseExplanation": "Detected anomaly: Pod helm-install-traefik-crd-96f27 mounts missing ConfigMap \"chart-content-traefik-crd\" in namespace kube-system.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "cross-cm-vol-kube-system-helm-install-traefik-vvfbt-chart-content-traefik",
+        "analyzer": "configMapAnalyzer",
+        "severity": "error",
+        "resourceId": "Pod/kube-system/helm-install-traefik-vvfbt",
+        "kind": "Pod",
+        "namespace": "kube-system",
+        "rawError": "Pod helm-install-traefik-vvfbt mounts missing ConfigMap \"chart-content-traefik\" in namespace kube-system.",
+        "docsUrl": "https://kubernetes.io/docs/concepts/configuration/configmap/",
+        "sanitizedPayload": "Pod helm-install-traefik-vvfbt mounts missing ConfigMap \"chart-content-traefik\" in namespace kube-system.",
+        "rootCauseExplanation": "Detected anomaly: Pod helm-install-traefik-vvfbt mounts missing ConfigMap \"chart-content-traefik\" in namespace kube-system.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      },
+      {
+        "id": "cross-cm-vol-kube-system-local-path-provisioner-5d9d9885bc-rsttz-local-path-config",
+        "analyzer": "configMapAnalyzer",
+        "severity": "error",
+        "resourceId": "Pod/kube-system/local-path-provisioner-5d9d9885bc-rsttz",
+        "kind": "Pod",
+        "namespace": "kube-system",
+        "rawError": "Pod local-path-provisioner-5d9d9885bc-rsttz mounts missing ConfigMap \"local-path-config\" in namespace kube-system.",
+        "docsUrl": "https://kubernetes.io/docs/concepts/configuration/configmap/",
+        "sanitizedPayload": "Pod local-path-provisioner-5d9d9885bc-rsttz mounts missing ConfigMap \"local-path-config\" in namespace kube-system.",
+        "rootCauseExplanation": "Detected anomaly: Pod local-path-provisioner-5d9d9885bc-rsttz mounts missing ConfigMap \"local-path-config\" in namespace kube-system.",
+        "remediationGuidance": "Inspect resource events, verify referenced ConfigMaps/Secrets/Services, and validate manifest schema."
+      }
+    ],
+    "maturityReport": {
+      "overallScore": 95,
+      "overallRating": "A",
+      "maturityLevel": "Level 5: Optimized",
+      "qualityGate": "WARN",
+      "gateColor": "AMBER",
+      "skippedCount": 0,
+      "categoryRatings": {
+        "Security": {
+          "score": 85,
+          "maxScore": 85,
+          "rating": "A"
+        },
+        "Reliability": {
+          "score": 25,
+          "maxScore": 35,
+          "rating": "C"
+        },
+        "Maintainability": {
+          "score": 25,
+          "maxScore": 25,
+          "rating": "A"
+        },
+        "Cost & Scale": {
+          "score": 20,
+          "maxScore": 20,
+          "rating": "A"
+        },
+        "Resilience": {
+          "score": 35,
+          "maxScore": 35,
+          "rating": "A"
+        }
+      },
+      "ruleResults": [
+        {
+          "ruleId": "S0-AUTH-01",
+          "title": "API access is authenticated and authorized",
+          "category": "Security",
+          "severity": "Blocker",
+          "rank": 1,
+          "maxScore": 20,
+          "earnedScore": 20,
+          "rating": "A",
+          "passed": true,
+          "matchedResources": [],
+          "potentialScoreGain": 0
+        },
+        {
+          "ruleId": "S0-PRIV-02",
+          "title": "No dangerous workload privileges without exception",
+          "category": "Security",
+          "severity": "Blocker",
+          "rank": 2,
+          "maxScore": 20,
+          "earnedScore": 20,
+          "rating": "A",
+          "passed": true,
+          "matchedResources": [],
+          "potentialScoreGain": 0
+        },
+        {
+          "ruleId": "S0-RBAC-03",
+          "title": "No cluster-admin or wildcard access for routine identities",
+          "category": "Security",
+          "severity": "Blocker",
+          "rank": 3,
+          "maxScore": 15,
+          "earnedScore": 15,
+          "rating": "A",
+          "passed": true,
+          "matchedResources": [],
+          "potentialScoreGain": 0
+        },
+        {
+          "ruleId": "S0-SEC-04",
+          "title": "Sensitive data is not exposed through manifests or logs",
+          "category": "Security",
+          "severity": "Blocker",
+          "rank": 4,
+          "maxScore": 15,
+          "earnedScore": 15,
+          "rating": "A",
+          "passed": true,
+          "matchedResources": [],
+          "potentialScoreGain": 0
+        },
+        {
+          "ruleId": "S1-REL-01",
+          "title": "Zero CrashLoop or ImagePull Pod Failures",
+          "category": "Reliability",
+          "severity": "Critical",
+          "rank": 5,
+          "maxScore": 15,
+          "earnedScore": 15,
+          "rating": "A",
+          "passed": true,
+          "matchedResources": [],
+          "potentialScoreGain": 0
+        },
+        {
+          "ruleId": "S1-SEC-02",
+          "title": "Containers run with reduced privilege (non-root)",
+          "category": "Security",
+          "severity": "Critical",
+          "rank": 6,
+          "maxScore": 15,
+          "earnedScore": 15,
+          "rating": "A",
+          "passed": true,
+          "matchedResources": [],
+          "potentialScoreGain": 0
+        },
+        {
+          "ruleId": "S1-IMG-03",
+          "title": "Images are trusted and pinned (no :latest)",
+          "category": "Maintainability",
+          "severity": "Critical",
+          "rank": 7,
+          "maxScore": 10,
+          "earnedScore": 10,
+          "rating": "A",
+          "passed": true,
+          "matchedResources": [],
+          "potentialScoreGain": 0
+        },
+        {
+          "ruleId": "S1-NET-04",
+          "title": "Service Selectors, Ports & Ingresses Match Workloads",
+          "category": "Maintainability",
+          "severity": "Critical",
+          "rank": 8,
+          "maxScore": 15,
+          "earnedScore": 15,
+          "rating": "A",
+          "passed": true,
+          "matchedResources": [],
+          "potentialScoreGain": 0
+        },
+        {
+          "ruleId": "S1-CFG-05",
+          "title": "All referenced ConfigMaps and Secrets exist",
+          "category": "Reliability",
+          "severity": "Critical",
+          "rank": 9,
+          "maxScore": 10,
+          "earnedScore": 0,
+          "rating": "D",
+          "passed": false,
+          "matchedResources": [
+            "Deployment/kube-system/coredns",
+            "Deployment/kube-system/coredns",
+            "Deployment/kube-system/local-path-provisioner",
+            "Pod/kube-system/coredns-8db54c48d-hlxzx",
+            "Pod/kube-system/coredns-8db54c48d-hlxzx",
+            "Pod/kube-system/helm-install-traefik-crd-96f27",
+            "Pod/kube-system/helm-install-traefik-vvfbt",
+            "Pod/kube-system/local-path-provisioner-5d9d9885bc-rsttz"
+          ],
+          "proposal": "Provision missing ConfigMaps/Secrets or fix volume/envFrom references.",
+          "potentialScoreGain": 10
+        },
+        {
+          "ruleId": "S1-PRB-06",
+          "title": "Health checks (readiness/liveness) match purpose",
+          "category": "Reliability",
+          "severity": "Critical",
+          "rank": 10,
+          "maxScore": 10,
+          "earnedScore": 10,
+          "rating": "A",
+          "passed": true,
+          "matchedResources": [],
+          "potentialScoreGain": 0
+        },
+        {
+          "ruleId": "S1-RES-07",
+          "title": "Resources are declared and bounded",
+          "category": "Cost & Scale",
+          "severity": "Critical",
+          "rank": 11,
+          "maxScore": 10,
+          "earnedScore": 10,
+          "rating": "A",
+          "passed": true,
+          "matchedResources": [],
+          "potentialScoreGain": 0
+        },
+        {
+          "ruleId": "S1-HA-08",
+          "title": "Critical services tolerate node maintenance (>= 2 replicas)",
+          "category": "Resilience",
+          "severity": "Critical",
+          "rank": 12,
+          "maxScore": 15,
+          "earnedScore": 15,
+          "rating": "A",
+          "passed": true,
+          "matchedResources": [],
+          "potentialScoreGain": 0
+        },
+        {
+          "ruleId": "S1-CTL-09",
+          "title": "Workloads are controller-managed (no orphan Pods)",
+          "category": "Resilience",
+          "severity": "Critical",
+          "rank": 13,
+          "maxScore": 10,
+          "earnedScore": 10,
+          "rating": "A",
+          "passed": true,
+          "matchedResources": [],
+          "potentialScoreGain": 0
+        },
+        {
+          "ruleId": "S2-INF-01",
+          "title": "Healthy Nodes without resource pressure",
+          "category": "Cost & Scale",
+          "severity": "Major",
+          "rank": 14,
+          "maxScore": 10,
+          "earnedScore": 10,
+          "rating": "A",
+          "passed": true,
+          "matchedResources": [],
+          "potentialScoreGain": 0
+        },
+        {
+          "ruleId": "S3-MAT-01",
+          "title": "CNCF Cloud Native Maturity & SLOs tracked",
+          "category": "Resilience",
+          "severity": "Minor",
+          "rank": 15,
+          "maxScore": 10,
+          "earnedScore": 10,
+          "rating": "A",
+          "passed": true,
+          "matchedResources": [],
+          "potentialScoreGain": 0
+        }
+      ],
+      "improvementProposals": [
+        {
+          "ruleId": "S1-CFG-05",
+          "title": "All referenced ConfigMaps and Secrets exist",
+          "severity": "Critical",
+          "rank": 9,
+          "scoreGain": 5,
+          "proposal": "Provision missing ConfigMaps/Secrets or fix volume/envFrom references.",
+          "affectedCount": 8
+        }
+      ]
+    }
+  }
+}

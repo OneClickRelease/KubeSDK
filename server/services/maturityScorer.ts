@@ -37,6 +37,12 @@ function resourceIdOf(r: K8sResource): string {
   return `${r.kind}/${r.metadata?.namespace || 'default'}/${r.metadata?.name || 'unnamed'}`;
 }
 
+const SYSTEM_NAMESPACES = new Set(['kube-system', 'kube-public', 'kube-node-lease']);
+
+function isSystemNamespace(r: K8sResource): boolean {
+  return SYSTEM_NAMESPACES.has(r.metadata?.namespace || '');
+}
+
 function evaluateRule(
   rule: AgentRule,
   resources: K8sResource[],
@@ -61,7 +67,7 @@ function evaluateRule(
   }
 
   if (c === 'ha-replicas') {
-    const deployments = resources.filter((r) => r.kind === 'Deployment');
+    const deployments = resources.filter((r) => r.kind === 'Deployment' && !isSystemNamespace(r));
     const singleReplica = deployments.filter((d) => Number(d.spec?.replicas ?? 1) < 2);
     return { passed: singleReplica.length === 0, matchedResources: singleReplica.map(resourceIdOf) };
   }
@@ -79,6 +85,7 @@ function evaluateRule(
   if (c === 'no-privileged-containers') {
     const matched: string[] = [];
     for (const r of resources) {
+      if (isSystemNamespace(r)) continue;
       const podSpec = getPodSpec(r);
       if (!podSpec) continue;
       const containers = (podSpec.containers as Array<{ securityContext?: { privileged?: boolean } }>) || [];
@@ -97,7 +104,7 @@ function evaluateRule(
   if (c === 'non-root-security-context') {
     const matched: string[] = [];
     for (const r of resources) {
-      if (!['Deployment', 'StatefulSet', 'DaemonSet'].includes(r.kind)) continue;
+      if (!['Deployment', 'StatefulSet', 'DaemonSet'].includes(r.kind) || isSystemNamespace(r)) continue;
       const podSpec = getPodSpec(r);
       if (!podSpec) continue;
       const podSec = podSpec.securityContext as { runAsNonRoot?: boolean } | undefined;
@@ -134,7 +141,7 @@ function evaluateRule(
   if (c === 'probes-configured') {
     const matched: string[] = [];
     for (const r of resources) {
-      if (!['Deployment', 'StatefulSet'].includes(r.kind)) continue;
+      if (!['Deployment', 'StatefulSet'].includes(r.kind) || isSystemNamespace(r)) continue;
       const podSpec = getPodSpec(r);
       if (!podSpec) continue;
       const containers = (podSpec.containers as Array<{ readinessProbe?: unknown; livenessProbe?: unknown }>) || [];
@@ -147,7 +154,7 @@ function evaluateRule(
   if (c === 'resources-declared') {
     const matched: string[] = [];
     for (const r of resources) {
-      if (!['Deployment', 'StatefulSet', 'DaemonSet'].includes(r.kind)) continue;
+      if (!['Deployment', 'StatefulSet', 'DaemonSet'].includes(r.kind) || isSystemNamespace(r)) continue;
       const podSpec = getPodSpec(r);
       if (!podSpec) continue;
       const containers = (podSpec.containers as Array<{ resources?: { requests?: unknown; limits?: unknown } }>) || [];

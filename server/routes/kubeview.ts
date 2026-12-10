@@ -28,11 +28,76 @@ import { runDiagnosticScan } from '../services/analyzers';
 import { defaultRemoteCache } from '../services/remoteCache';
 import { defaultAuditLog } from '../services/auditLog';
 import { defaultReportStore } from '../services/reportStore';
+import {
+  DeployRuntime,
+  destroyCluster,
+  detectDeployRuntimes,
+  generateClusterBackup,
+  getDeploymentStatus,
+  startClusterDeployment,
+} from '../services/clusterDeployer';
 
 const router = Router();
 
 router.get('/kubeview/clusters', (_req, res) => {
   res.json({ clusters: defaultClusterRegistry.list() });
+});
+
+router.get('/kubeview/deploy/runtimes', async (_req, res) => {
+  try {
+    const data = await detectDeployRuntimes();
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to detect runtimes' });
+  }
+});
+
+router.post('/kubeview/deploy/start', (req, res) => {
+  const body = req.body as {
+    runtime?: DeployRuntime;
+    clusterName?: string;
+    contextName?: string;
+    createNewK3d?: boolean;
+    apiServerUrl?: string;
+    token?: string;
+    cloudProvider?: string;
+    region?: string;
+    components?: Array<{
+      layerId: string;
+      layerName: string;
+      platformGroup?: string;
+      name: string;
+      namespace?: string;
+      image?: string;
+      version?: string;
+      replicas?: number;
+      port?: number;
+      tags?: Record<string, string>;
+    }>;
+  };
+  if (!body.runtime) {
+    return res.status(400).json({ error: 'runtime is required (docker-desktop | rancher-desktop | oracle-vm | online-api)' });
+  }
+  const job = startClusterDeployment({
+    runtime: body.runtime,
+    clusterName: body.clusterName || 'kubesdk-cluster',
+    contextName: body.contextName,
+    createNewK3d: body.createNewK3d,
+    apiServerUrl: body.apiServerUrl,
+    token: body.token,
+    cloudProvider: body.cloudProvider,
+    region: body.region,
+    components: body.components || [],
+  });
+  res.json({ deployment: job });
+});
+
+router.get('/kubeview/deploy/status/:id', (req, res) => {
+  const job = getDeploymentStatus(req.params.id);
+  if (!job) {
+    return res.status(404).json({ error: 'Deployment job not found' });
+  }
+  res.json({ deployment: job });
 });
 
 router.get('/kubeview/clusters/discover-local', (_req, res) => {
@@ -381,6 +446,40 @@ router.delete('/kubeview/clusters/:id', (req, res) => {
   const clusters = defaultClusterRegistry.remove(req.params.id);
   defaultAuditLog.record('cluster.disconnect', { clusterId: req.params.id, reason: auditReason || 'user-initiated' });
   res.json({ clusters });
+});
+
+router.post('/kubeview/clusters/:id/backup', async (req, res) => {
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+  try {
+    const backup = await generateClusterBackup(cluster);
+    res.json({ backup });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to generate cluster backup' });
+  }
+});
+
+router.post('/kubeview/clusters/:id/destroy', async (req, res) => {
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+  const { reason, comments, deleteLocalRuntime } = (req.body || {}) as {
+    reason?: string;
+    comments?: string;
+    deleteLocalRuntime?: boolean;
+  };
+  if (!reason || !reason.trim()) {
+    return res.status(400).json({ error: 'Destruction reason is required for audit compliance' });
+  }
+  try {
+    const result = await destroyCluster(cluster, {
+      reason: reason.trim(),
+      comments: comments?.trim(),
+      deleteLocalRuntime,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to destroy cluster' });
+  }
 });
 
 router.post('/kubeview/topology', async (req, res) => {

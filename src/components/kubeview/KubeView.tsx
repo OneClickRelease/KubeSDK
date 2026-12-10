@@ -20,10 +20,14 @@ import {
   GitCompare,
   EyeOff,
   Eye,
+  Flame,
+  Archive,
+  RefreshCw,
 } from 'lucide-react';
 import { ConnectClusterModal } from './ConnectClusterModal';
 import { ClusterExplorer } from './ClusterExplorer';
 import { AuditConfirmModal } from './AuditConfirmModal';
+import { getLayerStyle } from '../../lib/layer-palette';
 import {
   ClusterContext,
   DiagnosticScanPayload,
@@ -85,7 +89,12 @@ spec:
       targetPort: 9090
 `;
 
-export const KubeView: React.FC = () => {
+export interface KubeViewProps {
+  initialClusterId?: string;
+  onNavigateToDefineLocalRun?: () => void;
+}
+
+export const KubeView: React.FC<KubeViewProps> = ({ initialClusterId, onNavigateToDefineLocalRun }) => {
   const [clusters, setClusters] = React.useState<ClusterContext[]>([]);
   const [activeClusterId, setActiveClusterId] = React.useState<string>('');
   const [activeTab, setActiveTab] = React.useState<'inventory' | 'diagnostics' | 'topology' | 'editor' | 'reports' | 'audit'>('inventory');
@@ -127,6 +136,15 @@ export const KubeView: React.FC = () => {
     confirmLabel: string;
     onExecute: (reason: string) => Promise<void>;
   } | null>(null);
+  const [destroyModalCluster, setDestroyModalCluster] = React.useState<ClusterContext | null>(null);
+  const [destroyReason, setDestroyReason] = React.useState<string>('Dev/Test Environment Cleanup');
+  const [destroyComments, setDestroyComments] = React.useState<string>('');
+  const [destroyLocalRuntime, setDestroyLocalRuntime] = React.useState<boolean>(true);
+  const [destroyAck, setDestroyAck] = React.useState<boolean>(false);
+  const [isDestroying, setIsDestroying] = React.useState<boolean>(false);
+  const [isBackingUp, setIsBackingUp] = React.useState<boolean>(false);
+  const [backupReadyMsg, setBackupReadyMsg] = React.useState<string | null>(null);
+  const [destroyBanner, setDestroyBanner] = React.useState<{ message: string; details: string[] } | null>(null);
   const [savedReports, setSavedReports] = React.useState<
     Array<{
       reportId: string;
@@ -295,8 +313,12 @@ export const KubeView: React.FC = () => {
       .then((d) => {
         if (d.clusters) {
           setClusters(d.clusters);
-          if (d.clusters[0]) {
-            setActiveClusterId(d.clusters[0].id);
+          const preferred = initialClusterId
+            ? d.clusters.find((c: ClusterContext) => c.id === initialClusterId)
+            : undefined;
+          const targetCluster = preferred || d.clusters[0];
+          if (targetCluster) {
+            setActiveClusterId(targetCluster.id);
             setScanSourceMode('live');
           }
         }
@@ -316,6 +338,20 @@ export const KubeView: React.FC = () => {
       })
       .catch(() => {});
   }, []);
+
+  React.useEffect(() => {
+    if (!initialClusterId) return;
+    setActiveClusterId(initialClusterId);
+    setScanSourceMode('live');
+    fetch('/api/kubeview/clusters')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.clusters) {
+          setClusters(d.clusters);
+        }
+      })
+      .catch(() => {});
+  }, [initialClusterId]);
 
   const activeCluster = clusters.find((c) => c.id === activeClusterId);
 
@@ -374,6 +410,104 @@ export const KubeView: React.FC = () => {
       if (data.clusters) setClusters(data.clusters);
     } finally {
       setProbingId(null);
+    }
+  };
+
+  const openDestroyModal = (cluster: ClusterContext) => {
+    setDestroyModalCluster(cluster);
+    setDestroyReason('Dev/Test Environment Cleanup');
+    setDestroyComments('');
+    setDestroyLocalRuntime(true);
+    setDestroyAck(false);
+    setBackupReadyMsg(null);
+  };
+
+  const handleDownloadClusterBackup = async (format: 'zip' | 'yaml') => {
+    if (!destroyModalCluster) return;
+    setIsBackingUp(true);
+    setBackupReadyMsg(null);
+    try {
+      const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(destroyModalCluster.id)}/backup`, {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.backup) {
+        throw new Error(data.error || 'Backup generation failed');
+      }
+      const b = data.backup as {
+        filename: string;
+        yamlFilename: string;
+        localRunYaml: string;
+        zipBase64: string;
+        componentCount: number;
+        namespaceCount: number;
+      };
+      let blob: Blob;
+      let downloadName: string;
+      if (format === 'yaml') {
+        blob = new Blob([b.localRunYaml], { type: 'text/yaml' });
+        downloadName = b.yamlFilename;
+      } else {
+        const bin = atob(b.zipBase64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        blob = new Blob([bytes], { type: 'application/zip' });
+        downloadName = b.filename;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = downloadName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setBackupReadyMsg(
+        `Saved ${downloadName} (${b.componentCount} components across ${b.namespaceCount} namespaces). You can re-spin this cluster in "Define Local Run".`
+      );
+    } catch (err) {
+      setBackupReadyMsg(`Backup error: ${err instanceof Error ? err.message : 'Failed'}`);
+    } finally {
+      setIsBackingUp(false);
+    }
+  };
+
+  const handleConfirmDestroyCluster = async () => {
+    if (!destroyModalCluster || !destroyReason.trim() || !destroyComments.trim() || !destroyAck) return;
+    setIsDestroying(true);
+    try {
+      const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(destroyModalCluster.id)}/destroy`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reason: destroyReason,
+          comments: destroyComments.trim(),
+          deleteLocalRuntime: destroyLocalRuntime,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to destroy cluster');
+      }
+      if (data.clusters) {
+        setClusters(data.clusters);
+        if (activeClusterId === destroyModalCluster.id) {
+          setActiveClusterId(data.clusters[0]?.id || '');
+        }
+      }
+      setDestroyBanner({
+        message: `Cluster "${destroyModalCluster.name}" destroyed.`,
+        details: data.destroyed?.details || [],
+      });
+      setDestroyModalCluster(null);
+      fetch('/api/kubeview/audit')
+        .then((r) => r.json())
+        .then((d) => d.entries && setAuditEntries(d.entries))
+        .catch(() => {});
+    } catch (err) {
+      setBackupReadyMsg(`Destroy failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
+    } finally {
+      setIsDestroying(false);
     }
   };
 
@@ -487,6 +621,15 @@ export const KubeView: React.FC = () => {
           >
             <Plus size={14} /> Connect Cluster
           </button>
+          {activeCluster && (
+            <button
+              onClick={() => openDestroyModal(activeCluster)}
+              className="px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm font-semibold flex items-center gap-1.5 hover:bg-red-100"
+              title="Destroy selected cluster & optionally download re-spin backup"
+            >
+              <Flame size={14} /> Destroy Cluster
+            </button>
+          )}
           <button
             onClick={handleRunScan}
             disabled={isScanning}
@@ -508,6 +651,36 @@ export const KubeView: React.FC = () => {
           }
         }}
       />
+
+      {destroyBanner && (
+        <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-sm font-bold text-amber-900">
+              <CheckCircle2 size={16} className="text-amber-700" />
+              <span>{destroyBanner.message}</span>
+            </div>
+            {destroyBanner.details.length > 0 && (
+              <p className="text-xs text-amber-800">{destroyBanner.details.join(' • ')}</p>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {onNavigateToDefineLocalRun && (
+              <button
+                onClick={onNavigateToDefineLocalRun}
+                className="px-3.5 py-2 rounded-xl bg-[#0D6EFD] text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-[#0B5ED7]"
+              >
+                <RefreshCw size={12} /> Spin New Cluster in Define Local Run
+              </button>
+            )}
+            <button
+              onClick={() => setDestroyBanner(null)}
+              className="p-1.5 text-amber-700 hover:text-amber-900"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {clusters.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -553,10 +726,17 @@ export const KubeView: React.FC = () => {
                     </button>
                     <button
                       onClick={() => handleDisconnectCluster(c.id)}
-                      className="p-1 text-[#ADB5BD] hover:text-red-500"
-                      title="Disconnect cluster"
+                      className="p-1 text-[#ADB5BD] hover:text-amber-600"
+                      title="Disconnect from KubeSDK (keeps cluster running)"
                     >
                       <Trash2 size={12} />
+                    </button>
+                    <button
+                      onClick={() => openDestroyModal(c)}
+                      className="p-1 text-red-400 hover:text-red-600"
+                      title="Destroy Cluster (delete cluster + backup option)"
+                    >
+                      <Flame size={12} />
                     </button>
                   </div>
                 </div>
@@ -1108,13 +1288,17 @@ export const KubeView: React.FC = () => {
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {nodes.map((n) => (
+            {nodes.map((n) => {
+              const st = getLayerStyle(n.layer);
+              return (
               <div
                 key={n.id}
-                className="p-4 rounded-xl border border-[#E9ECEF] bg-[#F8F9FA] flex items-center justify-between"
+                className={`p-4 rounded-xl border border-[#E9ECEF] bg-[#F8F9FA] flex items-center justify-between ${st.leftBorder}`}
               >
                 <div>
-                  <p className="text-[11px] uppercase font-bold text-[#6C757D]">{n.layer} · {n.kind}</p>
+                  <span className={`inline-block text-[10px] uppercase font-bold px-2 py-0.5 rounded-full mb-1 ${st.badge}`}>
+                    {n.layer} · {n.kind}
+                  </span>
                   <p className="font-bold text-sm text-[#1A1A1A]">{n.name}</p>
                   <p className="text-xs text-[#6C757D]">ns: {n.namespace}</p>
                 </div>
@@ -1130,7 +1314,8 @@ export const KubeView: React.FC = () => {
                   {n.status}
                 </span>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -1271,6 +1456,161 @@ export const KubeView: React.FC = () => {
           if (fn) await fn(reason);
         }}
       />
+
+      {destroyModalCluster && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                  <Flame size={20} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-[#1A1A1A]">
+                    Destroy Cluster: {destroyModalCluster.name}
+                  </h3>
+                  <p className="text-xs text-[#6C757D] font-mono">{destroyModalCluster.apiServerUrl}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setDestroyModalCluster(null)}
+                className="text-[#6C757D] hover:text-[#1A1A1A]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Warning Message */}
+            <div className="p-4 rounded-xl bg-red-50 border border-red-200 flex items-start gap-3">
+              <AlertTriangle size={18} className="text-red-600 shrink-0 mt-0.5" />
+              <div className="text-xs text-red-900 space-y-1">
+                <p className="font-bold">Warning: Permanent &amp; Irreversible Cluster Destruction</p>
+                <p>
+                  Destroying <strong>{destroyModalCluster.name}</strong> will permanently delete all running workloads, namespaces, persistent volumes, and remove its kubeconfig context. Take a backup below if you want to re-spin this cluster later via <strong>Define Local Run</strong>.
+                </p>
+              </div>
+            </div>
+
+            {/* Backup Before Destroy */}
+            <div className="p-4 rounded-xl bg-[#F8F9FA] border border-[#DEE2E6] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Archive size={16} className="text-[#0D6EFD]" />
+                  <div>
+                    <h4 className="text-xs font-bold text-[#1A1A1A]">
+                      Backup &amp; Re-Spin Bundle (for Define Local Run)
+                    </h4>
+                    <p className="text-[11px] text-[#6C757D]">
+                      Exports your cluster&apos;s workloads, services, and LocalRunDefinition so you can re-spin it anytime in Define Local Run.
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isBackingUp}
+                  onClick={() => handleDownloadClusterBackup('zip')}
+                  className="px-3.5 py-2 rounded-xl bg-[#0D6EFD] hover:bg-[#0B5ED7] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Download size={13} />
+                  <span>{isBackingUp ? 'Generating Backup...' : 'Download Re-Spin Bundle (.zip)'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isBackingUp}
+                  onClick={() => handleDownloadClusterBackup('yaml')}
+                  className="px-3.5 py-2 rounded-xl border border-[#DEE2E6] bg-white hover:bg-gray-50 text-[#1A1A1A] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <FileCode2 size={13} className="text-[#0D6EFD]" />
+                  <span>Download LocalRun YAML (.yaml)</span>
+                </button>
+              </div>
+              {backupReadyMsg && (
+                <p className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                  {backupReadyMsg}
+                </p>
+              )}
+            </div>
+
+            {/* Pre-Destroy Audit Questions */}
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-[#1A1A1A] mb-1">
+                  1. Why are you destroying this cluster? <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={destroyReason}
+                  onChange={(e) => setDestroyReason(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-[#DEE2E6] bg-white focus:outline-none focus:ring-2 focus:ring-red-500"
+                >
+                  <option value="Dev/Test Environment Cleanup">Dev/Test Environment Cleanup</option>
+                  <option value="Recreate Fresh Cluster">Recreate Fresh Cluster</option>
+                  <option value="Configuration / Schema Reset">Configuration / Schema Reset</option>
+                  <option value="Resource / Cost Reclamation">Resource / Cost Reclamation</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#1A1A1A] mb-1">
+                  2. Audit Comments / Notes <span className="text-red-500">*</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={destroyComments}
+                  onChange={(e) => setDestroyComments(e.target.value)}
+                  placeholder="Enter reason or notes for the audit log (e.g. Finished testing multi-DB setup, spinning fresh cluster)..."
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-[#DEE2E6] focus:outline-none focus:ring-2 focus:ring-red-500"
+                />
+              </div>
+
+              <label className="flex items-start gap-2 text-xs text-[#1A1A1A] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={destroyLocalRuntime}
+                  onChange={(e) => setDestroyLocalRuntime(e.target.checked)}
+                  className="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-500"
+                />
+                <span>
+                  Also delete the underlying local cluster runtime (<code>k3d</code> / <code>kind</code> / <code>minikube</code>) and remove its kubeconfig context.
+                </span>
+              </label>
+
+              <label className="flex items-start gap-2 text-xs font-semibold text-red-800 cursor-pointer bg-red-50/70 p-3 rounded-xl border border-red-200">
+                <input
+                  type="checkbox"
+                  checked={destroyAck}
+                  onChange={(e) => setDestroyAck(e.target.checked)}
+                  className="mt-0.5 rounded border-red-300 text-red-600 focus:ring-red-500"
+                />
+                <span>
+                  I understand this will permanently destroy cluster &ldquo;{destroyModalCluster.name}&rdquo; and cannot be undone.
+                </span>
+              </label>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E9ECEF]">
+              <button
+                type="button"
+                onClick={() => setDestroyModalCluster(null)}
+                className="px-4 py-2 rounded-xl border border-[#DEE2E6] text-xs font-semibold hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDestroying || !destroyReason.trim() || !destroyComments.trim() || !destroyAck}
+                onClick={handleConfirmDestroyCluster}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Flame size={14} />
+                <span>{isDestroying ? 'Destroying Cluster...' : 'Confirm & Destroy Cluster'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 };

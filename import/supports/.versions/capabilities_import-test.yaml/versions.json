@@ -1,5 +1,68 @@
 [
   {
+    "version": "v54",
+    "versionNumber": 54,
+    "timestamp": "2026-12-10T09:47:09.184Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v54_2026-12-10T09-47-09-184Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v53",
+    "versionNumber": 53,
+    "timestamp": "2026-12-10T08:34:21.393Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v53_2026-12-10T08-34-21-393Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v52",
+    "versionNumber": 52,
+    "timestamp": "2026-12-10T08:12:59.879Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v52_2026-12-10T08-12-59-879Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v51",
+    "versionNumber": 51,
+    "timestamp": "2026-12-10T07:56:16.386Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v51_2026-12-10T07-56-16-386Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v50",
+    "versionNumber": 50,
+    "timestamp": "2026-12-08T12:50:04.632Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v50_2026-12-08T12-50-04-632Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v49",
+    "versionNumber": 49,
+    "timestamp": "2026-12-08T12:40:54.579Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v49_2026-12-08T12-40-54-579Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v48",
+    "versionNumber": 48,
+    "timestamp": "2026-12-08T12:17:10.613Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v48_2026-12-08T12-17-10-613Z.yaml",
+    "size": 151
+  },
+  {
     "version": "v47",
     "versionNumber": 47,
     "timestamp": "2026-12-08T11:39:44.787Z",
