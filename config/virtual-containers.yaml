@@ -327,3 +327,19 @@ engines:
     defaultDiskGi: 20
     desc: Red Hat MicroShift lightweight single-node cluster
     id: microshift-sandbox-1796896028862
+  - name: MicroShift Sandbox
+    engineType: crio
+    category: Edge K8s
+    defaultVcpu: 2
+    defaultMemoryGi: 4
+    defaultDiskGi: 20
+    desc: Red Hat MicroShift lightweight single-node cluster
+    id: microshift-sandbox-1796899113731
+  - name: MicroShift Sandbox
+    engineType: crio
+    category: Edge K8s
+    defaultVcpu: 2
+    defaultMemoryGi: 4
+    defaultDiskGi: 20
+    desc: Red Hat MicroShift lightweight single-node cluster
+    id: microshift-sandbox-1796907804559

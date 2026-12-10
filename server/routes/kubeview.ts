@@ -35,6 +35,8 @@ import {
   generateClusterBackup,
   getDeploymentStatus,
   startClusterDeployment,
+  TestAppInterfaceInput,
+  verifyTestAppInterfaces,
 } from '../services/clusterDeployer';
 
 const router = Router();
@@ -74,6 +76,12 @@ router.post('/kubeview/deploy/start', (req, res) => {
       port?: number;
       tags?: Record<string, string>;
     }>;
+    deployTestApp?: boolean;
+    testNamespace?: string;
+    testInterfaces?: TestAppInterfaceInput[];
+    testAppHtml?: string;
+    testSampleCode?: string;
+    testLanguage?: string;
   };
   if (!body.runtime) {
     return res.status(400).json({ error: 'runtime is required (docker-desktop | rancher-desktop | oracle-vm | online-api)' });
@@ -88,8 +96,30 @@ router.post('/kubeview/deploy/start', (req, res) => {
     cloudProvider: body.cloudProvider,
     region: body.region,
     components: body.components || [],
+    deployTestApp: body.deployTestApp,
+    testNamespace: body.testNamespace,
+    testInterfaces: body.testInterfaces,
+    testAppHtml: body.testAppHtml,
+    testSampleCode: body.testSampleCode,
+    testLanguage: body.testLanguage,
   });
   res.json({ deployment: job });
+});
+
+router.post('/kubeview/deploy/test-app/verify', async (req, res) => {
+  const { clusterId, testNamespace, interfaces } = req.body as {
+    clusterId?: string;
+    testNamespace?: string;
+    interfaces?: TestAppInterfaceInput[];
+  };
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === clusterId);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+  try {
+    const status = await verifyTestAppInterfaces(cluster, testNamespace || 'test', interfaces || []);
+    res.json({ testAppStatus: status });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to verify Test App interfaces' });
+  }
 });
 
 router.get('/kubeview/deploy/status/:id', (req, res) => {

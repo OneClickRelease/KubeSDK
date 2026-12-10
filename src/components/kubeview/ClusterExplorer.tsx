@@ -27,6 +27,8 @@ import {
   LayoutGrid,
   Table2,
   Code2,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { ClusterVisualView } from './ClusterVisualView';
 import { ClusterDeveloperView } from './ClusterDeveloperView';
@@ -95,8 +97,12 @@ const parseMemGi = (raw?: string): number => {
   return val / (1024 * 1024 * 1024);
 };
 
+const isSystemNamespaceName = (ns?: string): boolean =>
+  Boolean(ns && (ns.startsWith('kube-') || ns === 'local-path-storage'));
+
 export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clusterName }) => {
-  const [snapshot, setSnapshot] = React.useState<ClusterSnapshot | null>(null);
+  const [rawSnapshot, setRawSnapshot] = React.useState<ClusterSnapshot | null>(null);
+  const [showSystemNamespaces, setShowSystemNamespaces] = React.useState<boolean>(false);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [selectedNs, setSelectedNs] = React.useState<string>('all');
@@ -166,7 +172,7 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
       const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(clusterId)}/snapshot${qs}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load cluster snapshot');
-      setSnapshot(data.snapshot);
+      setRawSnapshot(data.snapshot);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch cluster details');
     } finally {
@@ -364,6 +370,45 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
     );
   };
 
+  const snapshot = React.useMemo<ClusterSnapshot | null>(() => {
+    if (!rawSnapshot) return null;
+    const filterItems = <T extends { metadata?: { namespace?: string } }>(items: T[]): T[] =>
+      showSystemNamespaces ? items : items.filter((item) => !isSystemNamespaceName(item.metadata?.namespace));
+
+    const sortedNamespaces = [...rawSnapshot.namespaces]
+      .filter((ns) => showSystemNamespaces || !isSystemNamespaceName(ns.metadata?.name))
+      .sort((a, b) => {
+        const aSys = isSystemNamespaceName(a.metadata?.name) ? 1 : 0;
+        const bSys = isSystemNamespaceName(b.metadata?.name) ? 1 : 0;
+        if (aSys !== bSys) return aSys - bSys;
+        return (a.metadata?.name || '').localeCompare(b.metadata?.name || '');
+      });
+
+    return {
+      ...rawSnapshot,
+      namespaces: sortedNamespaces,
+      pods: filterItems(rawSnapshot.pods),
+      deployments: filterItems(rawSnapshot.deployments),
+      statefulSets: filterItems(rawSnapshot.statefulSets),
+      daemonSets: filterItems(rawSnapshot.daemonSets),
+      replicaSets: filterItems(rawSnapshot.replicaSets),
+      jobs: filterItems(rawSnapshot.jobs),
+      cronJobs: filterItems(rawSnapshot.cronJobs),
+      services: filterItems(rawSnapshot.services),
+      ingresses: filterItems(rawSnapshot.ingresses),
+      pvcs: filterItems(rawSnapshot.pvcs),
+      configMaps: filterItems(rawSnapshot.configMaps),
+      secrets: filterItems(rawSnapshot.secrets),
+      events: showSystemNamespaces
+        ? rawSnapshot.events
+        : rawSnapshot.events.filter(
+            (e) =>
+              !isSystemNamespaceName(e.metadata?.namespace) &&
+              !isSystemNamespaceName(e.involvedObject?.namespace)
+          ),
+    };
+  }, [rawSnapshot, showSystemNamespaces]);
+
   if (loading && !snapshot) {
     return (
       <div className="p-8 bg-white rounded-2xl border border-[#E9ECEF] text-center text-sm text-[#6C757D]">
@@ -502,10 +547,32 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
             <option value="all">All Namespaces ({snapshot.namespaces.length})</option>
             {snapshot.namespaces.map((ns) => (
               <option key={ns.metadata?.name} value={ns.metadata?.name}>
-                {ns.metadata?.name}
+                {ns.metadata?.name}{isSystemNamespaceName(ns.metadata?.name) ? ' (system)' : ''}
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowSystemNamespaces((prev) => {
+                const next = !prev;
+                if (!next && isSystemNamespaceName(selectedNs)) {
+                  setSelectedNs('all');
+                }
+                return next;
+              });
+            }}
+            className={`px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              showSystemNamespaces
+                ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
+                : 'bg-white border-[#DEE2E6] text-[#6C757D] hover:bg-[#F8F9FA]'
+            }`}
+            title="Toggle visibility of Kubernetes System Namespaces (shown at bottom when enabled)"
+          >
+            {showSystemNamespaces ? <Eye size={12} /> : <EyeOff size={12} />}
+            <span>System NS: {showSystemNamespaces ? 'Shown' : 'Hidden'}</span>
+          </button>
 
           <div className="relative">
             <Search size={13} className="absolute left-2.5 top-2 text-[#ADB5BD]" />

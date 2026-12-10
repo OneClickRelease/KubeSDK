@@ -1,5 +1,23 @@
 [
   {
+    "version": "v56",
+    "versionNumber": 56,
+    "timestamp": "2026-12-10T13:03:25.125Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v56_2026-12-10T13-03-25-125Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v55",
+    "versionNumber": 55,
+    "timestamp": "2026-12-10T10:38:34.081Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v55_2026-12-10T10-38-34-081Z.yaml",
+    "size": 151
+  },
+  {
     "version": "v54",
     "versionNumber": 54,
     "timestamp": "2026-12-10T09:47:09.184Z",

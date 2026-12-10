@@ -659,5 +659,25 @@ presets:
     arch: x86_64
     desc: Dual Intel Xeon Gold 2U High-Density Rack Unit
     id: supermicro-superserver-2029u-1796896028781
+  - vendor: Supermicro
+    name: SuperServer 2029U
+    version: v2.1
+    category: Enterprise Rack
+    vcpu: 48
+    memoryGi: 192
+    diskGi: 1000
+    arch: x86_64
+    desc: Dual Intel Xeon Gold 2U High-Density Rack Unit
+    id: supermicro-superserver-2029u-1796899113696
+  - vendor: Supermicro
+    name: SuperServer 2029U
+    version: v2.1
+    category: Enterprise Rack
+    vcpu: 48
+    memoryGi: 192
+    diskGi: 1000
+    arch: x86_64
+    desc: Dual Intel Xeon Gold 2U High-Density Rack Unit
+    id: supermicro-superserver-2029u-1796907804519
 
 # Verified test comment

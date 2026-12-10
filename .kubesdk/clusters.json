@@ -1,9 +1,9 @@
 [
   {
-    "id": "kubeconfig-k3d-docker-desktop",
-    "name": "k3d-docker-desktop",
+    "id": "kubeconfig-k3d-kubesdk-cluster",
+    "name": "k3d-kubesdk-cluster",
     "vector": "kubeconfig",
-    "apiServerUrl": "https://0.0.0.0:62983",
+    "apiServerUrl": "https://0.0.0.0:49921",
     "authMethod": "mtls",
     "environment": "local",
     "namespaces": [
@@ -13,8 +13,8 @@
       "kube-system"
     ],
     "connected": true,
-    "lastCheckedAt": "2026-12-10T09:51:47.289Z",
-    "latencyMs": 1427,
+    "lastCheckedAt": "2026-12-10T13:11:24.700Z",
+    "latencyMs": 480,
     "k8sVersion": "v1.35.5+k3s1",
     "nodeCount": 1,
     "namespaceCount": 4

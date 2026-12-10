@@ -49,6 +49,42 @@ export interface DeploymentLogEntry {
   message: string;
 }
 
+export interface TestAppInterfaceInput {
+  id: string;
+  name: string;
+  layerId: string;
+  layerName: string;
+  platformGroup: string;
+  namespace: string;
+  serviceName: string;
+  dnsName: string;
+  port: number;
+  version?: string;
+}
+
+export interface TestAppInterfaceLiveStatus {
+  name: string;
+  layerName: string;
+  platformGroup: string;
+  serviceName: string;
+  namespace: string;
+  dnsName: string;
+  port: number;
+  status: 'up' | 'down';
+  readyEndpoints: number;
+}
+
+export interface TestAppStatus {
+  deployed: boolean;
+  namespace: string;
+  deploymentName: string;
+  serviceName: string;
+  readyPods: number;
+  totalPods: number;
+  message: string;
+  interfaces: TestAppInterfaceLiveStatus[];
+}
+
 export interface DeploymentJob {
   id: string;
   runtime: DeployRuntime;
@@ -66,6 +102,7 @@ export interface DeploymentJob {
     apiServerUrl?: string;
   };
   components: ComponentDeployStatus[];
+  testAppStatus?: TestAppStatus;
   logs: DeploymentLogEntry[];
   startedAt: string;
   finishedAt?: string;
@@ -81,6 +118,12 @@ export interface StartDeploymentInput {
   cloudProvider?: string;
   region?: string;
   components: DeployComponentInput[];
+  deployTestApp?: boolean;
+  testNamespace?: string;
+  testInterfaces?: TestAppInterfaceInput[];
+  testAppHtml?: string;
+  testSampleCode?: string;
+  testLanguage?: string;
 }
 
 const deploymentJobs = new Map<string, DeploymentJob>();
@@ -425,6 +468,218 @@ async function upsertComponentService(
   }
 }
 
+export async function verifyTestAppInterfaces(
+  cluster: ClusterContext,
+  testNamespace: string,
+  interfaces: TestAppInterfaceInput[]
+): Promise<TestAppStatus> {
+  const deployName = 'kubesdk-test-app';
+  const svcName = 'kubesdk-test-app-svc';
+  const podStats = await waitForComponentPodReady(cluster, testNamespace, deployName, 1500);
+
+  const ifaceStatuses: TestAppInterfaceLiveStatus[] = [];
+  for (const iface of interfaces) {
+    let readyEndpoints = 0;
+    try {
+      const ep = (await executeRbacK8sRequest(
+        cluster.id,
+        cluster.apiServerUrl,
+        `/api/v1/namespaces/${encodeURIComponent(iface.namespace)}/endpoints/${encodeURIComponent(iface.serviceName)}`,
+        { method: 'GET' }
+      )) as { subsets?: Array<{ addresses?: Array<unknown> }> };
+      readyEndpoints = (ep.subsets || []).reduce((acc, s) => acc + (s.addresses?.length || 0), 0);
+    } catch {
+      readyEndpoints = 0;
+    }
+    ifaceStatuses.push({
+      name: iface.name,
+      layerName: iface.layerName,
+      platformGroup: iface.platformGroup,
+      serviceName: iface.serviceName,
+      namespace: iface.namespace,
+      dnsName: iface.dnsName,
+      port: iface.port,
+      status: readyEndpoints > 0 ? 'up' : 'down',
+      readyEndpoints,
+    });
+  }
+
+  return {
+    deployed: podStats.readyPods > 0,
+    namespace: testNamespace,
+    deploymentName: deployName,
+    serviceName: svcName,
+    readyPods: podStats.readyPods,
+    totalPods: podStats.totalPods,
+    message:
+      podStats.readyPods > 0
+        ? `Test App Up & Running (${podStats.readyPods}/${podStats.totalPods} pods ready in ns/${testNamespace})`
+        : `Test App Pod status: ${podStats.phase}`,
+    interfaces: ifaceStatuses,
+  };
+}
+
+async function deployTestAppInCluster(
+  cluster: ClusterContext,
+  testNamespace: string,
+  interfaces: TestAppInterfaceInput[],
+  testAppHtml?: string,
+  testSampleCode?: string,
+  testLanguage?: string
+): Promise<TestAppStatus> {
+  const deployName = 'kubesdk-test-app';
+  const svcName = 'kubesdk-test-app-svc';
+  const htmlCmName = 'kubesdk-test-app-web';
+  const labels: Record<string, string> = {
+    'app.kubernetes.io/name': 'kubesdk-test-app',
+    'app.kubernetes.io/part-of': 'kubesdk-platform',
+    'app.kubernetes.io/managed-by': 'kubesdk',
+    'app.kubernetes.io/version': 'v1.0.0',
+    'kubesdk.dev/platform-group': 'test',
+    'kubesdk.dev/capability': 'test-app',
+    'kubesdk.dev/component': 'kubesdk-test-app',
+    'kubesdk.dev/deployment': deployName,
+  };
+
+  await ensureNamespace(cluster, testNamespace, 'test');
+
+  const cmBody = {
+    apiVersion: 'v1',
+    kind: 'ConfigMap',
+    metadata: { name: htmlCmName, namespace: testNamespace, labels },
+    data: {
+      'index.html':
+        testAppHtml ||
+        `<html><body><h1>KubeSDK Test App (${testNamespace})</h1><p>Configured interfaces: ${interfaces.length}</p></body></html>`,
+      'interfaces.json': JSON.stringify(interfaces, null, 2),
+      'sample-code.txt': testSampleCode || '',
+      'language.txt': testLanguage || 'python',
+    },
+  };
+  try {
+    await executeRbacK8sRequest(
+      cluster.id,
+      cluster.apiServerUrl,
+      `/api/v1/namespaces/${encodeURIComponent(testNamespace)}/configmaps/${htmlCmName}`,
+      { method: 'PUT', body: cmBody }
+    );
+  } catch {
+    await executeRbacK8sRequest(
+      cluster.id,
+      cluster.apiServerUrl,
+      `/api/v1/namespaces/${encodeURIComponent(testNamespace)}/configmaps`,
+      { method: 'POST', body: cmBody }
+    );
+  }
+
+  const deployBody = {
+    apiVersion: 'apps/v1',
+    kind: 'Deployment',
+    metadata: { name: deployName, namespace: testNamespace, labels },
+    spec: {
+      replicas: 2,
+      selector: { matchLabels: { 'kubesdk.dev/deployment': deployName } },
+      template: {
+        metadata: { labels },
+        spec: {
+          securityContext: {
+            runAsNonRoot: true,
+            runAsUser: 101,
+            fsGroup: 101,
+            seccompProfile: { type: 'RuntimeDefault' },
+          },
+          containers: [
+            {
+              name: 'test-app',
+              image: 'nginxinc/nginx-unprivileged:1.27-alpine',
+              imagePullPolicy: 'IfNotPresent',
+              ports: [{ containerPort: 8080 }],
+              resources: {
+                requests: { cpu: '10m', memory: '16Mi' },
+                limits: { cpu: '100m', memory: '64Mi' },
+              },
+              securityContext: {
+                runAsNonRoot: true,
+                runAsUser: 101,
+                allowPrivilegeEscalation: false,
+                capabilities: { drop: ['ALL'] },
+              },
+              readinessProbe: {
+                httpGet: { path: '/', port: 8080 },
+                initialDelaySeconds: 2,
+                periodSeconds: 3,
+              },
+              livenessProbe: {
+                httpGet: { path: '/', port: 8080 },
+                initialDelaySeconds: 5,
+                periodSeconds: 10,
+              },
+              volumeMounts: [
+                {
+                  name: 'web-content',
+                  mountPath: '/usr/share/nginx/html',
+                  readOnly: true,
+                },
+              ],
+            },
+          ],
+          volumes: [
+            {
+              name: 'web-content',
+              configMap: { name: htmlCmName },
+            },
+          ],
+        },
+      },
+    },
+  };
+
+  try {
+    await executeRbacK8sRequest(
+      cluster.id,
+      cluster.apiServerUrl,
+      `/apis/apps/v1/namespaces/${encodeURIComponent(testNamespace)}/deployments/${deployName}`,
+      { method: 'PUT', body: deployBody }
+    );
+  } catch {
+    await executeRbacK8sRequest(
+      cluster.id,
+      cluster.apiServerUrl,
+      `/apis/apps/v1/namespaces/${encodeURIComponent(testNamespace)}/deployments`,
+      { method: 'POST', body: deployBody }
+    );
+  }
+
+  const svcBody = {
+    apiVersion: 'v1',
+    kind: 'Service',
+    metadata: { name: svcName, namespace: testNamespace, labels },
+    spec: {
+      type: 'ClusterIP',
+      selector: { 'kubesdk.dev/deployment': deployName },
+      ports: [{ name: 'http', port: 8080, targetPort: 8080 }],
+    },
+  };
+  try {
+    await executeRbacK8sRequest(
+      cluster.id,
+      cluster.apiServerUrl,
+      `/api/v1/namespaces/${encodeURIComponent(testNamespace)}/services/${svcName}`,
+      { method: 'PUT', body: svcBody }
+    );
+  } catch {
+    await executeRbacK8sRequest(
+      cluster.id,
+      cluster.apiServerUrl,
+      `/api/v1/namespaces/${encodeURIComponent(testNamespace)}/services`,
+      { method: 'POST', body: svcBody }
+    );
+  }
+
+  await waitForComponentPodReady(cluster, testNamespace, deployName, 60000);
+  return verifyTestAppInterfaces(cluster, testNamespace, interfaces);
+}
+
 async function waitForComponentPodReady(
   cluster: ClusterContext,
   namespace: string,
@@ -699,6 +954,28 @@ async function runDeploymentJob(job: DeploymentJob, input: StartDeploymentInput)
     }
 
     const anyFailed = job.components.some((c) => c.status === 'failed');
+    if (!anyFailed && input.deployTestApp) {
+      const testNs = sanitizeK8sName(input.testNamespace || 'test');
+      const testIfaces = input.testInterfaces || [];
+      job.phase = `Deploying Test App in ns/${testNs} (${testIfaces.length} interfaces)...`;
+      addJobLog(job, 'Test App', 'info', `Deploying kubesdk-test-app in namespace "${testNs}" wired to ${testIfaces.length} platform interface(s)...`);
+      try {
+        const testStatus = await deployTestAppInCluster(
+          updated,
+          testNs,
+          testIfaces,
+          input.testAppHtml,
+          input.testSampleCode,
+          input.testLanguage
+        );
+        job.testAppStatus = testStatus;
+        addJobLog(job, 'Test App', testStatus.deployed ? 'ok' : 'error', testStatus.message);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        addJobLog(job, 'Test App', 'error', `Test App deployment failed: ${msg}`);
+      }
+    }
+
     if (anyFailed) {
       job.status = 'failed';
       job.phase = 'One or more platform components failed to deploy.';

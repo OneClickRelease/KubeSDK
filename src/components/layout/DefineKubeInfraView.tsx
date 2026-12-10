@@ -14,6 +14,13 @@ import {
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import {
+  buildInterfaceTryCommand,
+  generateSampleCodeForLanguage,
+  generateTestAppHtml,
+  sanitizeK8sSlug,
+  TestInterfaceSpec
+} from '../../lib/test-app-generator';
+import {
   HARDWARE_PRESETS,
   HYPERVISOR_PLATFORMS,
   CLOUD_PROVIDERS,
@@ -292,13 +299,13 @@ export const LAYER_PILL_COLORS: Record<string, { bg: string; border: string; tex
   aiml: { bg: 'bg-indigo-50', border: 'border-indigo-200', text: 'text-indigo-700' },
 };
 
-export const ThreeDHexagon = ({ 
-  label, 
-  layerId, 
-  isSelected 
-}: { 
-  label: string; 
-  layerId: string; 
+export const ThreeDHexagon = ({
+  label,
+  layerId,
+  isSelected
+}: {
+  label: string;
+  layerId: string;
   isSelected?: boolean;
 }) => {
   const getColors = () => {
@@ -324,17 +331,17 @@ export const ThreeDHexagon = ({
           <stop offset="100%" stopColor={c.bottom} />
         </linearGradient>
       </defs>
-      
+
       {/* 3D Depth Shadow under the hexagon */}
-      <path 
-        d="M 10 40 L 45 75 L 135 75 L 170 40 L 170 48 L 135 83 L 45 83 L 10 48 Z" 
-        fill={c.shadow} 
+      <path
+        d="M 10 40 L 45 75 L 135 75 L 170 40 L 170 48 L 135 83 L 45 83 L 10 48 Z"
+        fill={c.shadow}
       />
-      
+
       {/* Glowing outer boundary when selected */}
       {isSelected && (
-        <motion.path 
-          d="M 45 10 L 135 10 L 170 40 L 135 70 L 45 70 L 10 40 Z" 
+        <motion.path
+          d="M 45 10 L 135 10 L 170 40 L 135 70 L 45 70 L 10 40 Z"
           fill="none"
           stroke={c.top}
           strokeWidth="6"
@@ -344,29 +351,29 @@ export const ThreeDHexagon = ({
           style={{ transformOrigin: '90px 40px' }}
         />
       )}
-      
+
       {/* Hexagon Top Face */}
-      <path 
-        d="M 45 10 L 135 10 L 170 40 L 135 70 L 45 70 L 10 40 Z" 
+      <path
+        d="M 45 10 L 135 10 L 170 40 L 135 70 L 45 70 L 10 40 Z"
         fill={`url(#grad-step5-${layerId})`}
         stroke={isSelected ? "#FFF" : "white"}
         strokeWidth={isSelected ? "2.5" : "1.5"}
         className={cn(isSelected ? "drop-shadow-[0_0_8px_rgba(255,255,255,0.6)]" : "")}
       />
-      
+
       {/* Text label overlay - Multi-line formatted to prevent clipping */}
       {(() => {
         const clean = label.toUpperCase();
         if (clean.includes(' & ')) {
           const [part1, ...rest] = clean.split(' & ');
           return (
-            <text 
-              x="90" 
-              y="38" 
-              textAnchor="middle" 
-              fill="white" 
-              fontSize="7.5" 
-              fontWeight={isSelected ? "900" : "800"} 
+            <text
+              x="90"
+              y="38"
+              textAnchor="middle"
+              fill="white"
+              fontSize="7.5"
+              fontWeight={isSelected ? "900" : "800"}
               letterSpacing="0.04em"
               className="uppercase pointer-events-none drop-shadow-sm select-none"
             >
@@ -379,13 +386,13 @@ export const ThreeDHexagon = ({
           const words = clean.split(' ');
           const mid = Math.ceil(words.length / 2);
           return (
-            <text 
-              x="90" 
-              y="38" 
-              textAnchor="middle" 
-              fill="white" 
-              fontSize="7.5" 
-              fontWeight={isSelected ? "900" : "800"} 
+            <text
+              x="90"
+              y="38"
+              textAnchor="middle"
+              fill="white"
+              fontSize="7.5"
+              fontWeight={isSelected ? "900" : "800"}
               letterSpacing="0.04em"
               className="uppercase pointer-events-none drop-shadow-sm select-none"
             >
@@ -395,13 +402,13 @@ export const ThreeDHexagon = ({
           );
         }
         return (
-          <text 
-            x="90" 
-            y="44" 
-            textAnchor="middle" 
-            fill="white" 
-            fontSize="8.5" 
-            fontWeight={isSelected ? "900" : "800"} 
+          <text
+            x="90"
+            y="44"
+            textAnchor="middle"
+            fill="white"
+            fontSize="8.5"
+            fontWeight={isSelected ? "900" : "800"}
             letterSpacing="0.05em"
             className="uppercase pointer-events-none drop-shadow-sm select-none"
           >
@@ -451,6 +458,35 @@ export const DefineKubeInfraView = ({
   const [aiInvestigating, setAiInvestigating] = useState<boolean>(false);
   const [aiInvestigationResult, setAiInvestigationResult] = useState<string | null>(null);
 
+  // --- Step 7: Test App & Interface Verification (No AI / Pre-generated) ---
+  const [deployTestApp, setDeployTestApp] = useState<boolean>(true);
+  const [testNamespace, setTestNamespace] = useState<string>('test');
+  const [selectedTestInterfaceIds, setSelectedTestInterfaceIds] = useState<Record<string, boolean>>({});
+  const [supportedLanguages, setSupportedLanguages] = useState<string[]>(['python', 'nodejs', 'go', 'java', 'dotnet', 'rust', 'php', 'ruby']);
+  const [selectedSampleLang, setSelectedSampleLang] = useState<string>('python');
+  const [copiedSampleCode, setCopiedSampleCode] = useState<boolean>(false);
+  const [verifyingTestApp, setVerifyingTestApp] = useState<boolean>(false);
+  const [testAppLiveStatus, setTestAppLiveStatus] = useState<{
+    deployed: boolean;
+    namespace: string;
+    deploymentName: string;
+    serviceName: string;
+    readyPods: number;
+    totalPods: number;
+    message: string;
+    interfaces: Array<{
+      name: string;
+      layerName: string;
+      platformGroup: string;
+      serviceName: string;
+      namespace: string;
+      dnsName: string;
+      port: number;
+      status: 'up' | 'down';
+      readyEndpoints: number;
+    }>;
+  } | null>(null);
+
   useEffect(() => {
     if (currentStep !== 6) return;
     fetch('/api/kubeview/deploy/runtimes')
@@ -466,7 +502,7 @@ export const DefineKubeInfraView = ({
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     fetch('/api/ai-config')
       .then(r => r.json())
@@ -477,7 +513,21 @@ export const DefineKubeInfraView = ({
           setAiAgentConfigured({ name: active.name, model: active.model });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
+
+    fetch('/api/config/raw/languages.yaml')
+      .then(r => r.json())
+      .then(d => {
+        if (d.content) {
+          const parsed = yaml.load(d.content) as { languages?: Record<string, unknown> } | null;
+          const langs = parsed?.languages ? Object.keys(parsed.languages) : [];
+          if (langs.length > 0) {
+            setSupportedLanguages(langs);
+            if (!langs.includes(selectedSampleLang)) setSelectedSampleLang(langs[0]);
+          }
+        }
+      })
+      .catch(() => { });
   }, [currentStep]);
 
   const handleInvestigateDeployFailure = async () => {
@@ -513,6 +563,7 @@ export const DefineKubeInfraView = ({
     setProvisionError(null);
     setAiInvestigationResult(null);
     setConnectedClusterInfo(null);
+    setTestAppLiveStatus(null);
     setProvisionLogs([]);
 
     const selectedComponents = enabledPlatformLayers.flatMap(layer => {
@@ -559,7 +610,13 @@ export const DefineKubeInfraView = ({
           token: deployRuntime === 'online-api' || deployRuntime === 'oracle-vm' ? connectBearerToken.trim() : undefined,
           cloudProvider: infraType === 'cloud-vm' ? selectedCloudProvider : undefined,
           region: infraType === 'cloud-vm' ? cloudRegion : undefined,
-          components: selectedComponents
+          components: selectedComponents,
+          deployTestApp,
+          testNamespace: testNamespace.trim() || 'test',
+          testInterfaces: activeTestInterfaces,
+          testAppHtml: generateTestAppHtml(activeTestInterfaces, testNamespace.trim() || 'test'),
+          testSampleCode: sampleCodePreview,
+          testLanguage: selectedSampleLang
         })
       });
       const startData = await startRes.json();
@@ -582,6 +639,7 @@ export const DefineKubeInfraView = ({
         setDeployPhase(job.phase || '');
         if (Array.isArray(job.logs)) setProvisionLogs(job.logs);
         if (Array.isArray(job.components)) setComponentStatuses(job.components);
+        if (job.testAppStatus) setTestAppLiveStatus(job.testAppStatus);
 
         if (job.status === 'completed') {
           setConnectedClusterInfo(job.clusterInfo || { id: job.clusterId, name: job.clusterName });
@@ -997,6 +1055,65 @@ export const DefineKubeInfraView = ({
     return platformLayers.filter(l => l.enabled);
   }, [platformLayers]);
 
+  const availableTestInterfaces = useMemo<TestInterfaceSpec[]>(() => {
+    return enabledPlatformLayers.flatMap(layer => {
+      const group = platformGroups.find(g => g.id === (layer.groupId || 'foundation')) || platformGroups[0];
+      const ns = group?.namespace || 'platform-foundation';
+      return getSelectedComponentIndices(layer)
+        .map(idx => layer.components[idx])
+        .filter(Boolean)
+        .map(comp => {
+          const deployName = `kubesdk-${sanitizeK8sSlug(layer.id)}-${sanitizeK8sSlug(comp.name)}`.slice(0, 56);
+          const serviceName = `${deployName}-svc`.slice(0, 63);
+          const port = comp.port || 8080;
+          return {
+            id: `${layer.id}:${comp.name}`,
+            name: comp.name,
+            layerId: layer.id,
+            layerName: layer.name,
+            platformGroup: group?.name || 'Foundation',
+            namespace: ns,
+            serviceName,
+            dnsName: `${serviceName}.${ns}.svc.cluster.local`,
+            port,
+            version: comp.version
+          };
+        });
+    });
+  }, [enabledPlatformLayers, platformGroups]);
+
+  const activeTestInterfaces = useMemo(() => {
+    return availableTestInterfaces.filter(i => selectedTestInterfaceIds[i.id] !== false);
+  }, [availableTestInterfaces, selectedTestInterfaceIds]);
+
+  const sampleCodePreview = useMemo(() => {
+    return generateSampleCodeForLanguage(
+      selectedSampleLang,
+      activeTestInterfaces,
+      testNamespace.trim() || 'test'
+    );
+  }, [selectedSampleLang, activeTestInterfaces, testNamespace]);
+
+  const handleReverifyTestApp = async () => {
+    if (!connectedClusterInfo?.id) return;
+    setVerifyingTestApp(true);
+    try {
+      const res = await fetch('/api/kubeview/deploy/test-app/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clusterId: connectedClusterInfo.id,
+          testNamespace: testNamespace.trim() || 'test',
+          interfaces: activeTestInterfaces
+        })
+      });
+      const data = await res.json();
+      if (data.testAppStatus) setTestAppLiveStatus(data.testAppStatus);
+    } finally {
+      setVerifyingTestApp(false);
+    }
+  };
+
   // Dynamic YAML Schema Model
   const fullClusterConfigYaml = useMemo(() => {
     const doc = {
@@ -1157,11 +1274,11 @@ ${containerSocketSharing ? 'echo "==> Host Docker / Containerd socket shared (/v
 ${containerBatteryThrottling ? 'echo "==> Low-power battery governor active: throttling background iterations"' : ''}
 
 echo "==> [2/4] Bootstrapping ${activeContainer.name} sandbox (${clusterMetrics.totalVcpu} vCPU, ${clusterMetrics.totalMemGi}GB RAM)..."
-${selectedContainerId === 'k3d-cluster' 
-  ? `k3d cluster create kubesdk-dev --servers ${nodesCount} --port "8080:80@loadbalancer" --port "8443:443@loadbalancer" --port "6443:6443@loadbalancer" --volume "${containerWorkspaceMount}:/workspace@all"`
-  : selectedContainerId === 'kind-cluster'
-    ? `kind create cluster --name kubesdk-dev`
-    : `curl -sfL https://get.k3s.io | sh -s - server --cluster-cidr="${podCidr}" --service-cidr="${serviceCidr}" --write-kubeconfig-mode 644`}
+${selectedContainerId === 'k3d-cluster'
+          ? `k3d cluster create kubesdk-dev --servers ${nodesCount} --port "8080:80@loadbalancer" --port "8443:443@loadbalancer" --port "6443:6443@loadbalancer" --volume "${containerWorkspaceMount}:/workspace@all"`
+          : selectedContainerId === 'kind-cluster'
+            ? `kind create cluster --name kubesdk-dev`
+            : `curl -sfL https://get.k3s.io | sh -s - server --cluster-cidr="${podCidr}" --service-cidr="${serviceCidr}" --write-kubeconfig-mode 644`}
 
 echo "==> [3/4] Deploying Platform Capability Layer Manifests..."
 ${activeComponentsList}
@@ -1290,7 +1407,7 @@ echo "==> Ready for KubeSDK runtime connection!"
       const downloadUrl = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = downloadUrl;
-      a.download = isAirgap 
+      a.download = isAirgap
         ? `kubesdk-airgap-${infraType}-${orchestrator}-${topology}.zip`
         : `kubesdk-setup-${infraType}-${orchestrator}.zip`;
       document.body.appendChild(a);
@@ -1349,7 +1466,7 @@ echo "==> Ready for KubeSDK runtime connection!"
   // --- Version Control: Restore / Load Profile Version ---
   const handleLoadProfileVersion = async (profileId: string, versionTag?: string) => {
     try {
-      const url = versionTag 
+      const url = versionTag
         ? `/api/config/infra-deployments/${profileId}?version=${versionTag}`
         : `/api/config/infra-deployments/${profileId}`;
       const res = await fetch(url);
@@ -1374,13 +1491,13 @@ echo "==> Ready for KubeSDK runtime connection!"
 
   // --- Version Control: Delete Profile / Version ---
   const handleDeleteProfile = async (profileId: string, versionTag?: string) => {
-    const msg = versionTag 
-      ? `Delete version ${versionTag} of this profile?` 
+    const msg = versionTag
+      ? `Delete version ${versionTag} of this profile?`
       : `Permanently delete profile ${profileId} and all its version history?`;
     if (!confirm(msg)) return;
 
     try {
-      const url = versionTag 
+      const url = versionTag
         ? `/api/config/infra-deployments/${profileId}?version=${versionTag}`
         : `/api/config/infra-deployments/${profileId}`;
       const res = await fetch(url, { method: 'DELETE' });
@@ -1729,8 +1846,8 @@ echo "==> Ready for KubeSDK runtime connection!"
                 onClick={() => setCurrentStep(idx)}
                 className={cn(
                   "p-3 rounded-2xl text-left transition-all relative border flex flex-col justify-between gap-1",
-                  isCurrent 
-                    ? "bg-indigo-600 border-indigo-400 text-white shadow-lg ring-2 ring-indigo-400/40" 
+                  isCurrent
+                    ? "bg-indigo-600 border-indigo-400 text-white shadow-lg ring-2 ring-indigo-400/40"
                     : isCompleted
                       ? "bg-slate-800/80 border-emerald-500/40 text-slate-200 hover:bg-slate-800"
                       : "bg-slate-900/40 border-slate-800 text-slate-400 hover:bg-slate-800/60"
@@ -1752,7 +1869,7 @@ echo "==> Ready for KubeSDK runtime connection!"
 
       {/* Main Wizard Step Card */}
       <div className="bg-white rounded-3xl border border-gray-200 shadow-sm p-6 sm:p-8 min-h-[500px] flex flex-col justify-between">
-        
+
         {/* Step 1: Target & Mode */}
         {currentStep === 0 && (
           <motion.div
@@ -2799,7 +2916,7 @@ echo "==> Ready for KubeSDK runtime connection!"
                     <div key={layer.id} className="flex items-start gap-0 w-full relative">
                       {/* Left: 3D Hexagon Visual Component */}
                       <div className="shrink-0 w-[155px] h-[75px] flex items-center justify-center relative z-20" style={{ perspective: 1000 }}>
-                        <motion.div 
+                        <motion.div
                           className="w-[145px] h-[72px] cursor-pointer"
                           whileHover={{ scale: 1.05, rotateY: 10, rotateX: -6, y: -2 }}
                           whileTap={{ scale: 0.96 }}
@@ -2835,7 +2952,7 @@ echo "==> Ready for KubeSDK runtime connection!"
                       </div>
 
                       {/* Right: Horizontal Category Pallet Card */}
-                      <motion.div 
+                      <motion.div
                         layout="position"
                         whileHover={{ y: -2, boxShadow: "0 10px 25px -8px rgba(0,0,0,0.07)" }}
                         transition={{ duration: 0.2 }}
@@ -2846,7 +2963,7 @@ echo "==> Ready for KubeSDK runtime connection!"
                         )}
                       >
                         {/* Pallet Header Row */}
-                        <div 
+                        <div
                           className="flex items-center justify-between w-full cursor-pointer select-none"
                           onClick={() => toggleCollapseLayer(layer.id)}
                         >
@@ -2860,7 +2977,7 @@ echo "==> Ready for KubeSDK runtime connection!"
                               {layer.id === 'database' && <Database size={20} />}
                               {layer.id === 'messaging' && <Zap size={20} />}
                               {layer.id === 'aiml' && <Brain size={20} />}
-                              {!['ingress','storage','monitoring','security','gitops','database','messaging','aiml'].includes(layer.id) && <Box size={20} />}
+                              {!['ingress', 'storage', 'monitoring', 'security', 'gitops', 'database', 'messaging', 'aiml'].includes(layer.id) && <Box size={20} />}
                             </span>
                             <div>
                               <div className="flex items-center gap-2">
@@ -3440,6 +3557,141 @@ echo "==> Ready for KubeSDK runtime connection!"
                 </div>
               )}
 
+              {/* Test App Deployment & Multi-Language Sample Generator (No AI) */}
+              <div className="p-4 bg-white rounded-2xl border border-indigo-200 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={deployTestApp}
+                      onChange={(e) => setDeployTestApp(e.target.checked)}
+                      className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-[#1A1A1A] flex items-center gap-1.5">
+                        <FileCode size={14} className="text-indigo-600" />
+                        Deploy Pre-Generated Test App (No AI)
+                      </span>
+                      <p className="text-[11px] text-[#6C757D]">
+                        Deploys a live Test App in the <code className="font-mono bg-gray-100 px-1 rounded">{testNamespace || 'test'}</code> namespace wired to all selected platform component interfaces, with live status &amp; multi-language SDK sample code.
+                      </p>
+                    </div>
+                  </label>
+                  {deployTestApp && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[11px] font-bold text-[#495057]">Namespace:</span>
+                      <input
+                        type="text"
+                        value={testNamespace}
+                        onChange={(e) => setTestNamespace(e.target.value)}
+                        className="w-24 px-2.5 py-1 text-xs font-mono border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {deployTestApp && (
+                  <div className="space-y-4 pt-3 border-t border-gray-100">
+                    {/* Interface Selection Checkboxes */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-[#495057] uppercase tracking-wider">
+                          Platform Component Interfaces to Test ({activeTestInterfaces.length} / {availableTestInterfaces.length} selected)
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTestInterfaceIds({})}
+                            className="text-[11px] font-bold text-indigo-600 hover:underline"
+                          >
+                            Select All
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next: Record<string, boolean> = {};
+                              availableTestInterfaces.forEach(i => { next[i.id] = false; });
+                              setSelectedTestInterfaceIds(next);
+                            }}
+                            className="text-[11px] font-bold text-gray-500 hover:underline"
+                          >
+                            Clear All
+                          </button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {availableTestInterfaces.map(iface => {
+                          const checked = selectedTestInterfaceIds[iface.id] !== false;
+                          return (
+                            <label
+                              key={iface.id}
+                              className={cn(
+                                "p-2.5 rounded-xl border text-xs flex items-start gap-2 cursor-pointer transition-all",
+                                checked ? "bg-indigo-50/40 border-indigo-300" : "bg-gray-50 border-gray-200 opacity-70"
+                              )}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) =>
+                                  setSelectedTestInterfaceIds(prev => ({ ...prev, [iface.id]: e.target.checked }))
+                                }
+                                className="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                              />
+                              <div className="min-w-0">
+                                <div className="font-bold text-[#1A1A1A] truncate">{iface.name}</div>
+                                <div className="text-[10px] font-mono text-[#6C757D] truncate">
+                                  {iface.serviceName}.{iface.namespace}:{iface.port}
+                                </div>
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Multi-Language Sample Code Generator (from Settings languages.yaml) */}
+                    <div className="bg-slate-950 text-slate-200 rounded-xl border border-slate-800 overflow-hidden">
+                      <div className="px-3.5 py-2 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <FileCode size={13} className="text-sky-400" />
+                          <span className="text-xs font-bold font-mono">Pre-Generated Interface Test Code</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] text-slate-400">Settings Language:</span>
+                          <select
+                            value={selectedSampleLang}
+                            onChange={(e) => setSelectedSampleLang(e.target.value)}
+                            className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-xs font-mono text-white outline-none"
+                          >
+                            {supportedLanguages.map(lang => (
+                              <option key={lang} value={lang}>
+                                {lang}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(sampleCodePreview);
+                              setCopiedSampleCode(true);
+                              setTimeout(() => setCopiedSampleCode(false), 1500);
+                            }}
+                            className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold flex items-center gap-1"
+                          >
+                            {copiedSampleCode ? <Check size={11} /> : <Copy size={11} />}
+                            <span>{copiedSampleCode ? 'Copied' : 'Copy'}</span>
+                          </button>
+                        </div>
+                      </div>
+                      <pre className="p-3.5 font-mono text-[11px] leading-relaxed overflow-x-auto max-h-[220px] text-emerald-300">
+                        {sampleCodePreview}
+                      </pre>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="flex items-center justify-between pt-2">
                 <div className="text-xs text-[#6C757D]">
                   Runtime: <span className="font-bold text-[#1A1A1A]">{deployRuntime.toUpperCase()}</span> • Layers: <span className="font-bold text-indigo-700">{enabledPlatformLayers.length} enabled</span>
@@ -3566,6 +3818,86 @@ echo "==> Ready for KubeSDK runtime connection!"
                     {aiInvestigationResult}
                   </div>
                 )}
+              </div>
+            )}
+
+            {testAppLiveStatus && (
+              <div className="bg-white rounded-2xl border border-emerald-200 overflow-hidden shadow-xs">
+                <div className="px-4 py-3 bg-emerald-50 border-b border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 size={16} className="text-emerald-600" />
+                      <span className="text-xs font-bold text-emerald-950">
+                        Test App Live UI &amp; Interface Status ({testAppLiveStatus.namespace} namespace)
+                      </span>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white text-emerald-800 border border-emerald-200 font-bold">
+                        {testAppLiveStatus.readyPods}/{testAppLiveStatus.totalPods} Pods Ready
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-emerald-800 mt-0.5">
+                      Open Test App Web UI locally: <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-emerald-200">kubectl port-forward -n {testAppLiveStatus.namespace} svc/{testAppLiveStatus.serviceName} 8088:8080</code> → <span className="font-mono">http://127.0.0.1:8088</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={verifyingTestApp}
+                    onClick={handleReverifyTestApp}
+                    className="px-3 py-1.5 bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 disabled:opacity-50"
+                  >
+                    <RefreshCw size={12} className={verifyingTestApp ? 'animate-spin' : ''} />
+                    <span>{verifyingTestApp ? 'Checking...' : 'Re-verify Interfaces'}</span>
+                  </button>
+                </div>
+
+                <div className="divide-y divide-gray-100">
+                  {testAppLiveStatus.interfaces.map((iface, idx) => {
+                    const tryCmd = buildInterfaceTryCommand({
+                      id: iface.name,
+                      name: iface.name,
+                      layerId: iface.layerName,
+                      layerName: iface.layerName,
+                      platformGroup: iface.platformGroup,
+                      namespace: iface.namespace,
+                      serviceName: iface.serviceName,
+                      dnsName: iface.dnsName,
+                      port: iface.port
+                    });
+                    return (
+                      <div key={`${iface.serviceName}-${idx}`} className="p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-[#1A1A1A]">{iface.name}</span>
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-100 text-gray-700">{iface.platformGroup}</span>
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">ns: {iface.namespace}</span>
+                            <span className={cn(
+                              "text-[10px] font-bold px-2 py-0.5 rounded-full border",
+                              iface.status === 'up'
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-red-50 text-red-700 border-red-200"
+                            )}>
+                              {iface.status === 'up' ? `UP & READY (${iface.readyEndpoints} endpoints)` : 'DOWN (0 endpoints)'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] font-mono text-[#6C757D] break-all">
+                            In-Cluster DNS: {iface.dnsName}:{iface.port}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 bg-slate-950 text-emerald-300 px-3 py-2 rounded-xl font-mono text-[10px] shrink-0 max-w-full overflow-x-auto">
+                          <pre className="whitespace-pre">{tryCmd}</pre>
+                          <button
+                            type="button"
+                            onClick={() => navigator.clipboard.writeText(tryCmd)}
+                            className="p-1 text-slate-400 hover:text-white shrink-0"
+                            title="Copy test command"
+                          >
+                            <Copy size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
