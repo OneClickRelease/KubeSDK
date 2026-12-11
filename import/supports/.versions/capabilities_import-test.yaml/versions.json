@@ -1,5 +1,77 @@
 [
   {
+    "version": "v64",
+    "versionNumber": 64,
+    "timestamp": "2026-12-11T09:21:30.142Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v64_2026-12-11T09-21-30-142Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v63",
+    "versionNumber": 63,
+    "timestamp": "2026-12-11T09:01:56.487Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v63_2026-12-11T09-01-56-487Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v62",
+    "versionNumber": 62,
+    "timestamp": "2026-12-11T08:42:26.546Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v62_2026-12-11T08-42-26-546Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v61",
+    "versionNumber": 61,
+    "timestamp": "2026-12-11T07:56:23.148Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v61_2026-12-11T07-56-23-148Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v60",
+    "versionNumber": 60,
+    "timestamp": "2026-12-10T15:20:50.357Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v60_2026-12-10T15-20-50-357Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v59",
+    "versionNumber": 59,
+    "timestamp": "2026-12-10T14:30:59.445Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v59_2026-12-10T14-30-59-445Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v58",
+    "versionNumber": 58,
+    "timestamp": "2026-12-10T13:37:36.879Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v58_2026-12-10T13-37-36-879Z.yaml",
+    "size": 151
+  },
+  {
+    "version": "v57",
+    "versionNumber": 57,
+    "timestamp": "2026-12-10T13:29:38.175Z",
+    "action": "Imported via UI: capabilities/import-test.yaml",
+    "author": "User",
+    "filename": "v57_2026-12-10T13-29-38-175Z.yaml",
+    "size": 151
+  },
+  {
     "version": "v56",
     "versionNumber": 56,
     "timestamp": "2026-12-10T13:03:25.125Z",

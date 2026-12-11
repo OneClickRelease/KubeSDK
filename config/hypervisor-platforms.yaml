@@ -335,3 +335,51 @@ platforms:
     category: Open-Source & Linux
     desc: Container and hypervisor virtualization on ZFS kernel
     id: smartos---bhyve-1796907804546
+  - name: SmartOS / bhyve
+    version: v8.4
+    engine: bhyve on illumos
+    category: Open-Source & Linux
+    desc: Container and hypervisor virtualization on ZFS kernel
+    id: smartos---bhyve-1796909377860
+  - name: SmartOS / bhyve
+    version: v8.4
+    engine: bhyve on illumos
+    category: Open-Source & Linux
+    desc: Container and hypervisor virtualization on ZFS kernel
+    id: smartos---bhyve-1796909856253
+  - name: SmartOS / bhyve
+    version: v8.4
+    engine: bhyve on illumos
+    category: Open-Source & Linux
+    desc: Container and hypervisor virtualization on ZFS kernel
+    id: smartos---bhyve-1796913059009
+  - name: SmartOS / bhyve
+    version: v8.4
+    engine: bhyve on illumos
+    category: Open-Source & Linux
+    desc: Container and hypervisor virtualization on ZFS kernel
+    id: smartos---bhyve-1796916049849
+  - name: SmartOS / bhyve
+    version: v8.4
+    engine: bhyve on illumos
+    category: Open-Source & Linux
+    desc: Container and hypervisor virtualization on ZFS kernel
+    id: smartos---bhyve-1796975782438
+  - name: SmartOS / bhyve
+    version: v8.4
+    engine: bhyve on illumos
+    category: Open-Source & Linux
+    desc: Container and hypervisor virtualization on ZFS kernel
+    id: smartos---bhyve-1796978546010
+  - name: SmartOS / bhyve
+    version: v8.4
+    engine: bhyve on illumos
+    category: Open-Source & Linux
+    desc: Container and hypervisor virtualization on ZFS kernel
+    id: smartos---bhyve-1796979716075
+  - name: SmartOS / bhyve
+    version: v8.4
+    engine: bhyve on illumos
+    category: Open-Source & Linux
+    desc: Container and hypervisor virtualization on ZFS kernel
+    id: smartos---bhyve-1796980889614

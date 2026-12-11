@@ -155,6 +155,14 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
     'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: example-config\n  namespace: default\ndata:\n  APP_ENV: staging\n'
   );
   const [addingNode, setAddingNode] = React.useState(false);
+  const [selectedServiceKeys, setSelectedServiceKeys] = React.useState<Record<string, boolean>>({});
+  const [registeringGateway, setRegisteringGateway] = React.useState(false);
+  const [gatewayBanner, setGatewayBanner] = React.useState<{
+    portForwardCmd: string;
+    url: string;
+    count: number;
+  } | null>(null);
+  const [gatewayRegisteredNames, setGatewayRegisteredNames] = React.useState<string[]>([]);
   const [pendingConfirm, setPendingConfirm] = React.useState<{
     title: string;
     description: string;
@@ -173,6 +181,14 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load cluster snapshot');
       setRawSnapshot(data.snapshot);
+      fetch(`/api/kubeview/clusters/${encodeURIComponent(clusterId)}/gateway`)
+        .then((r) => r.json())
+        .then((gd) => {
+          if (Array.isArray(gd.services)) {
+            setGatewayRegisteredNames(gd.services.map((s: any) => s.serviceName));
+          }
+        })
+        .catch(() => {});
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch cluster details');
     } finally {
@@ -1060,37 +1076,192 @@ export const ClusterExplorer: React.FC<ClusterExplorerProps> = ({ clusterId, clu
       {viewMode === 'admin' && tab === 'network' && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-[#E9ECEF] overflow-x-auto">
-            <h4 className="px-4 py-3 font-bold text-xs uppercase tracking-wider text-[#6C757D] border-b border-[#E9ECEF]">
-              Services ({snapshot.services.length})
-            </h4>
+            <div className="px-4 py-3 border-b border-[#E9ECEF] flex flex-wrap items-center justify-between gap-2">
+              <h4 className="font-bold text-xs uppercase tracking-wider text-[#6C757D]">
+                Services ({snapshot.services.length})
+              </h4>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next: Record<string, boolean> = {};
+                    filterList(snapshot.services).forEach((s) => {
+                      const key = `${s.metadata?.namespace}/${s.metadata?.name}`;
+                      next[key] = true;
+                    });
+                    setSelectedServiceKeys(next);
+                  }}
+                  className="px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] hover:bg-gray-100"
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedServiceKeys({})}
+                  className="px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-[#DEE2E6] bg-white hover:bg-gray-50"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  disabled={registeringGateway || Object.values(selectedServiceKeys).filter(Boolean).length === 0}
+                  onClick={async () => {
+                    const chosen = filterList(snapshot.services)
+                      .filter((s) => selectedServiceKeys[`${s.metadata?.namespace}/${s.metadata?.name}`])
+                      .map((s) => ({
+                        name: s.metadata?.name || '',
+                        namespace: s.metadata?.namespace || 'default',
+                        port: Number(s.spec?.ports?.[0]?.port || 8080),
+                        creationTimestamp: s.metadata?.creationTimestamp,
+                      }));
+                    if (chosen.length === 0) return;
+                    setRegisteringGateway(true);
+                    try {
+                      const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(clusterId)}/gateway/register`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ services: chosen }),
+                      });
+                      const data = await res.json();
+                      if (!res.ok) throw new Error(data.error || 'Registration failed');
+                      setGatewayBanner({
+                        portForwardCmd: data.gatewayPortForwardCmd,
+                        url: data.gatewayUrl,
+                        count: chosen.length,
+                      });
+                      setGatewayRegisteredNames(chosen.map((c) => c.name));
+                      setActionBanner({
+                        ok: true,
+                        text: `Registered ${chosen.length} service(s) to API Gateway & Test App (auto-forwarded on http://127.0.0.1:8088).`,
+                      });
+                      await loadSnapshot();
+                    } catch (err) {
+                      setActionBanner({
+                        ok: false,
+                        text: err instanceof Error ? err.message : 'API Gateway registration failed',
+                      });
+                    } finally {
+                      setRegisteringGateway(false);
+                    }
+                  }}
+                  className="px-3 py-1.5 text-xs font-bold rounded-xl bg-[#0D6EFD] hover:bg-[#0B5ED7] text-white disabled:opacity-50"
+                >
+                  {registeringGateway
+                    ? 'Registering...'
+                    : `Register to API Gateway (${Object.values(selectedServiceKeys).filter(Boolean).length})`}
+                </button>
+                <button
+                  type="button"
+                  disabled={registeringGateway || Object.values(selectedServiceKeys).filter(Boolean).length === 0}
+                  onClick={async () => {
+                    const chosenNames = filterList(snapshot.services)
+                      .filter((s) => selectedServiceKeys[`${s.metadata?.namespace}/${s.metadata?.name}`])
+                      .map((s) => s.metadata?.name || '')
+                      .filter(Boolean);
+                    if (chosenNames.length === 0) return;
+                    setRegisteringGateway(true);
+                    try {
+                      const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(clusterId)}/gateway/unregister`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ serviceNames: chosenNames }),
+                      });
+                      const data = await res.json();
+                      if (!res.ok) throw new Error(data.error || 'Unregister failed');
+                      if (Array.isArray(data.remainingServices)) {
+                        setGatewayRegisteredNames(data.remainingServices.map((s: any) => s.serviceName));
+                      }
+                      setActionBanner({
+                        ok: true,
+                        text: `Unregistered ${chosenNames.length} service(s) from API Gateway.`,
+                      });
+                      await loadSnapshot();
+                    } catch (err) {
+                      setActionBanner({
+                        ok: false,
+                        text: err instanceof Error ? err.message : 'Unregister failed',
+                      });
+                    } finally {
+                      setRegisteringGateway(false);
+                    }
+                  }}
+                  className="px-3 py-1.5 text-xs font-bold rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-50"
+                >
+                  Unregister from Gateway
+                </button>
+              </div>
+            </div>
+
+            {gatewayBanner && (
+              <div className="mx-4 my-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-bold">API Gateway Ready ({gatewayBanner.count} services registered)!</span>{' '}
+                  Default Gateway Port-Forward:{' '}
+                  <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-emerald-200">
+                    {gatewayBanner.portForwardCmd}
+                  </code>
+                </div>
+                <a
+                  href={gatewayBanner.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700"
+                >
+                  Open API Gateway &amp; Test App →
+                </a>
+              </div>
+            )}
+
             <table className="w-full text-xs">
               <thead className="bg-[#F8F9FA] text-[#6C757D] border-b border-[#E9ECEF]">
                 <tr className="text-left">
+                  <th className="p-3 w-8">Sel</th>
                   <th className="p-3">Name</th>
                   <th className="p-3">Namespace</th>
                   <th className="p-3">Type</th>
                   <th className="p-3">ClusterIP</th>
                   <th className="p-3">Ports</th>
+                  <th className="p-3">API Gateway</th>
                   <th className="p-3">Age</th>
                 </tr>
               </thead>
               <tbody>
-                {filterList(snapshot.services).map((s) => (
-                  <tr
-                    key={`${s.metadata?.namespace}/${s.metadata?.name}`}
-                    onClick={() => { setInspected(s); setPodLogs(null); }}
-                    className="border-b border-[#F1F3F5] hover:bg-[#F8F9FA] cursor-pointer"
-                  >
-                    <td className="p-3 font-bold text-[#0D6EFD]">{s.metadata?.name}</td>
-                    <td className="p-3">{s.metadata?.namespace}</td>
-                    <td className="p-3">{s.spec?.type || 'ClusterIP'}</td>
-                    <td className="p-3 font-mono">{s.spec?.clusterIP || '—'}</td>
-                    <td className="p-3 font-mono">
-                      {(s.spec?.ports || []).map((p: any) => `${p.port}:${p.targetPort}/${p.protocol || 'TCP'}`).join(', ')}
-                    </td>
-                    <td className="p-3">{formatAge(s.metadata?.creationTimestamp)}</td>
-                  </tr>
-                ))}
+                {filterList(snapshot.services).map((s) => {
+                  const key = `${s.metadata?.namespace}/${s.metadata?.name}`;
+                  const isChecked = Boolean(selectedServiceKeys[key]);
+                  const isRegistered = gatewayRegisteredNames.includes(s.metadata?.name);
+                  return (
+                    <tr
+                      key={key}
+                      onClick={() => { setInspected(s); setPodLogs(null); }}
+                      className="border-b border-[#F1F3F5] hover:bg-[#F8F9FA] cursor-pointer"
+                    >
+                      <td className="p-3" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) =>
+                            setSelectedServiceKeys((prev) => ({ ...prev, [key]: e.target.checked }))
+                          }
+                          className="rounded border-gray-300 text-[#0D6EFD]"
+                        />
+                      </td>
+                      <td className="p-3 font-bold text-[#0D6EFD]">{s.metadata?.name}</td>
+                      <td className="p-3">{s.metadata?.namespace}</td>
+                      <td className="p-3">{s.spec?.type || 'ClusterIP'}</td>
+                      <td className="p-3 font-mono">{s.spec?.clusterIP || '—'}</td>
+                      <td className="p-3 font-mono">
+                        {(s.spec?.ports || []).map((p: any) => `${p.port}:${p.targetPort}/${p.protocol || 'TCP'}`).join(', ')}
+                      </td>
+                      <td className="p-3">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isRegistered ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-100 text-gray-600'}`}>
+                          {isRegistered ? 'Registered' : 'Not Registered'}
+                        </span>
+                      </td>
+                      <td className="p-3">{formatAge(s.metadata?.creationTimestamp)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

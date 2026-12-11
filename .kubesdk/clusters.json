@@ -3,7 +3,7 @@
     "id": "kubeconfig-k3d-kubesdk-cluster",
     "name": "k3d-kubesdk-cluster",
     "vector": "kubeconfig",
-    "apiServerUrl": "https://0.0.0.0:49921",
+    "apiServerUrl": "https://0.0.0.0:62134",
     "authMethod": "mtls",
     "environment": "local",
     "namespaces": [
@@ -13,10 +13,10 @@
       "kube-system"
     ],
     "connected": true,
-    "lastCheckedAt": "2026-12-10T13:11:24.700Z",
-    "latencyMs": 480,
+    "lastCheckedAt": "2026-12-11T09:32:44.030Z",
+    "latencyMs": 20,
     "k8sVersion": "v1.35.5+k3s1",
-    "nodeCount": 1,
+    "nodeCount": 3,
     "namespaceCount": 4
   }
 ]

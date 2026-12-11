@@ -23,6 +23,8 @@ import {
   Flame,
   Archive,
   RefreshCw,
+  HelpCircle,
+  Copy,
 } from 'lucide-react';
 import { ConnectClusterModal } from './ConnectClusterModal';
 import { ClusterExplorer } from './ClusterExplorer';
@@ -145,6 +147,50 @@ export const KubeView: React.FC<KubeViewProps> = ({ initialClusterId, onNavigate
   const [isBackingUp, setIsBackingUp] = React.useState<boolean>(false);
   const [backupReadyMsg, setBackupReadyMsg] = React.useState<string | null>(null);
   const [destroyBanner, setDestroyBanner] = React.useState<{ message: string; details: string[] } | null>(null);
+  const [showHelpModal, setShowHelpModal] = React.useState<boolean>(false);
+  const [consoleOpen, setConsoleOpen] = React.useState<boolean>(false);
+  const [consoleCmd, setConsoleCmd] = React.useState<string>('kubectl get pods -A');
+  const [consoleRunning, setConsoleRunning] = React.useState<boolean>(false);
+  const [consoleHistory, setConsoleHistory] = React.useState<
+    Array<{ cmd: string; stdout: string; stderr: string; ok: boolean; ts: string }>
+  >([]);
+
+  const runKubectlConsole = async (cmdOverride?: string) => {
+    const cmd = (cmdOverride ?? consoleCmd).trim();
+    if (!activeClusterId || !cmd) return;
+    setConsoleRunning(true);
+    try {
+      const res = await fetch(`/api/kubeview/clusters/${encodeURIComponent(activeClusterId)}/kubectl`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ command: cmd }),
+      });
+      const data = await res.json();
+      setConsoleHistory((prev) => [
+        ...prev,
+        {
+          cmd,
+          stdout: data.stdout || '',
+          stderr: data.stderr || data.error || '',
+          ok: Boolean(data.ok),
+          ts: new Date().toLocaleTimeString(),
+        },
+      ]);
+    } catch (err) {
+      setConsoleHistory((prev) => [
+        ...prev,
+        {
+          cmd,
+          stdout: '',
+          stderr: err instanceof Error ? err.message : 'Request failed',
+          ok: false,
+          ts: new Date().toLocaleTimeString(),
+        },
+      ]);
+    } finally {
+      setConsoleRunning(false);
+    }
+  };
   const [savedReports, setSavedReports] = React.useState<
     Array<{
       reportId: string;
@@ -620,6 +666,13 @@ export const KubeView: React.FC<KubeViewProps> = ({ initialClusterId, onNavigate
             className="px-3 py-2 rounded-xl border border-[#DEE2E6] bg-white text-sm font-semibold flex items-center gap-1 hover:bg-[#F8F9FA]"
           >
             <Plus size={14} /> Connect Cluster
+          </button>
+          <button
+            onClick={() => setShowHelpModal(true)}
+            className="px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 text-sm font-semibold flex items-center gap-1.5 hover:bg-indigo-100"
+            title="How to connect to your cluster Admin UI & verify KubeView"
+          >
+            <HelpCircle size={14} /> Admin UI Help
           </button>
           {activeCluster && (
             <button
@@ -1457,6 +1510,137 @@ export const KubeView: React.FC<KubeViewProps> = ({ initialClusterId, onNavigate
         }}
       />
 
+      {showHelpModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                  <HelpCircle size={18} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[#1A1A1A]">
+                    Cluster Admin UI &amp; Verification Guide
+                  </h3>
+                  <p className="text-xs text-[#6C757D]">
+                    {activeCluster
+                      ? `Selected cluster: ${activeCluster.name} (${activeCluster.apiServerUrl})`
+                      : 'Select a cluster to tailor orchestrator-specific instructions'}
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setShowHelpModal(false)} className="text-[#6C757D] hover:text-[#1A1A1A]">
+                <X size={18} />
+              </button>
+            </div>
+
+            {(() => {
+              const nameLower = (activeCluster?.name || '').toLowerCase();
+              const isK3d = nameLower.includes('k3d');
+              const isRancher = nameLower.includes('rancher');
+              const isMinikube = nameLower.includes('minikube');
+              const isDockerDesktop = nameLower.includes('docker-desktop');
+
+              const orchLabel = isK3d
+                ? 'k3d (K3s in Docker)'
+                : isRancher
+                  ? 'Rancher Desktop'
+                  : isMinikube
+                    ? 'Minikube'
+                    : isDockerDesktop
+                      ? 'Docker Desktop Kubernetes'
+                      : 'Kubernetes Cluster';
+
+              const testAppCmd = 'kubectl port-forward -n test svc/kubesdk-test-app-svc 8088:8080';
+              const verifyCmd = `kubectl config use-context ${activeCluster?.name || '<context>'}\nkubectl get ns\nkubectl get pods -A\nkubectl get svc -A`;
+              const dashCmd =
+                'kubectl apply -f https://raw.githubusercontent.com/kubernetes/dashboard/v2.7.0/aio/deploy/recommended.yaml\n' +
+                'kubectl create serviceaccount dashboard-admin -n kubernetes-dashboard\n' +
+                'kubectl create clusterrolebinding dashboard-admin --clusterrole=cluster-admin --serviceaccount=kubernetes-dashboard:dashboard-admin\n' +
+                'kubectl -n kubernetes-dashboard create token dashboard-admin\n' +
+                'kubectl proxy';
+
+              return (
+                <div className="space-y-4 text-xs">
+                  <div className="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-950">
+                    <span className="font-bold">Detected Orchestrator: {orchLabel}</span>
+                    <p className="mt-1 text-indigo-800">
+                      {isK3d && 'k3d is a CLI/Docker wrapper for K3s and has no built-in web UI. Use the Test App UI, kubectl CLI, or Kubernetes Dashboard below to cross-check KubeView.'}
+                      {isRancher && 'Rancher Desktop includes a desktop GUI under Cluster → Diagnostics/Workloads, plus kubectl & Kubernetes Dashboard.'}
+                      {isDockerDesktop && 'Docker Desktop displays Kubernetes system & app containers under Containers, or you can use kubectl / Kubernetes Dashboard.'}
+                      {isMinikube && 'Run "minikube dashboard" in your terminal to open Minikube’s built-in Kubernetes Web UI automatically.'}
+                      {!isK3d && !isRancher && !isDockerDesktop && !isMinikube && 'Use kubectl or Kubernetes Dashboard below to verify live cluster resources.'}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="font-bold text-[#1A1A1A]">1. Open Deployed Test App Live UI (test namespace)</div>
+                    <div className="flex items-center justify-between gap-2 bg-slate-950 text-emerald-300 p-3 rounded-xl font-mono text-[11px]">
+                      <code>{testAppCmd}</code>
+                      <button
+                        type="button"
+                        onClick={() => navigator.clipboard.writeText(testAppCmd)}
+                        className="text-slate-400 hover:text-white shrink-0"
+                        title="Copy command"
+                      >
+                        <Copy size={13} />
+                      </button>
+                    </div>
+                    <p className="text-[#6C757D]">
+                      Then open:{' '}
+                      <a href="http://127.0.0.1:8088" target="_blank" rel="noreferrer" className="text-[#0D6EFD] font-semibold hover:underline">
+                        http://127.0.0.1:8088
+                      </a>
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="font-bold text-[#1A1A1A]">2. Cross-Check Live Resources via kubectl</div>
+                    <div className="relative bg-slate-950 text-emerald-300 p-3 rounded-xl font-mono text-[11px]">
+                      <pre className="whitespace-pre-wrap">{verifyCmd}</pre>
+                      <button
+                        type="button"
+                        onClick={() => navigator.clipboard.writeText(verifyCmd)}
+                        className="absolute top-2.5 right-2.5 text-slate-400 hover:text-white"
+                        title="Copy commands"
+                      >
+                        <Copy size={13} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="font-bold text-[#1A1A1A]">3. Launch Independent Kubernetes Dashboard (Optional)</div>
+                    <div className="relative bg-slate-950 text-sky-300 p-3 rounded-xl font-mono text-[11px]">
+                      <pre className="whitespace-pre-wrap">{dashCmd}</pre>
+                      <button
+                        type="button"
+                        onClick={() => navigator.clipboard.writeText(dashCmd)}
+                        className="absolute top-2.5 right-2.5 text-slate-400 hover:text-white"
+                        title="Copy commands"
+                      >
+                        <Copy size={13} />
+                      </button>
+                    </div>
+                    <p className="text-[#6C757D]">
+                      Dashboard URL after running <code className="font-mono">kubectl proxy</code>:{' '}
+                      <a
+                        href="http://localhost:8001/api/v1/namespaces/kubernetes-dashboard/services/https:kubernetes-dashboard:/proxy/"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#0D6EFD] font-semibold hover:underline break-all"
+                      >
+                        http://localhost:8001/api/v1/namespaces/kubernetes-dashboard/services/https:kubernetes-dashboard:/proxy/
+                      </a>
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
       {destroyModalCluster && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
           <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
@@ -1611,6 +1795,109 @@ export const KubeView: React.FC<KubeViewProps> = ({ initialClusterId, onNavigate
           </div>
         </div>
       )}
+
+      {/* GCP Cloud Shell-style Collapsible Kubernetes Console */}
+      <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-950 text-slate-100 overflow-hidden shadow-lg">
+        <div
+          onClick={() => setConsoleOpen((v) => !v)}
+          className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between cursor-pointer select-none"
+        >
+          <div className="flex items-center gap-2.5 text-xs font-mono">
+            <Terminal size={14} className="text-emerald-400" />
+            <span className="font-bold text-white">Kubernetes Console (kubectl)</span>
+            <span className="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 text-[10px]">
+              {activeCluster ? `context: ${activeCluster.name}` : 'no cluster selected'}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200"
+          >
+            {consoleOpen ? 'Minimize Console' : 'Open Console'}
+          </button>
+        </div>
+
+        {consoleOpen && (
+          <div className="p-4 space-y-3 font-mono text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                'kubectl get ns',
+                'kubectl get pods -A',
+                'kubectl get svc -A',
+                'kubectl get nodes -o wide',
+                'kubectl get ingress -A',
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  disabled={!activeClusterId || consoleRunning}
+                  onClick={() => {
+                    setConsoleCmd(preset);
+                    runKubectlConsole(preset);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] disabled:opacity-40"
+                >
+                  {preset}
+                </button>
+              ))}
+              {consoleHistory.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setConsoleHistory([])}
+                  className="ml-auto px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 text-[11px]"
+                >
+                  Clear Output
+                </button>
+              )}
+            </div>
+
+            <div className="bg-black/60 rounded-xl border border-slate-800 p-3 max-h-64 overflow-y-auto space-y-3">
+              {consoleHistory.length === 0 ? (
+                <div className="text-slate-500">
+                  {activeCluster
+                    ? `Ready. Type any kubectl command for "${activeCluster.name}" or click a preset above.`
+                    : 'Select a live cluster above to run kubectl commands.'}
+                </div>
+              ) : (
+                consoleHistory.map((item, idx) => (
+                  <div key={idx} className="space-y-1">
+                    <div className="text-emerald-400">
+                      <span className="text-slate-500">[{item.ts}]</span> $ {item.cmd}
+                    </div>
+                    {item.stdout && <pre className="whitespace-pre-wrap text-slate-200 leading-relaxed">{item.stdout}</pre>}
+                    {item.stderr && <pre className="whitespace-pre-wrap text-red-400 leading-relaxed">{item.stderr}</pre>}
+                  </div>
+                ))
+              )}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                runKubectlConsole();
+              }}
+              className="flex items-center gap-2"
+            >
+              <span className="text-emerald-400 font-bold">$</span>
+              <input
+                type="text"
+                value={consoleCmd}
+                onChange={(e) => setConsoleCmd(e.target.value)}
+                disabled={!activeClusterId || consoleRunning}
+                placeholder="kubectl get pods -n test"
+                className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+              />
+              <button
+                type="submit"
+                disabled={!activeClusterId || consoleRunning || !consoleCmd.trim()}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs disabled:opacity-40"
+              >
+                {consoleRunning ? 'Running...' : 'Run'}
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
     </motion.div>
   );
 };

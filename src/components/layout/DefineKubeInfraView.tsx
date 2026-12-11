@@ -15,8 +15,12 @@ import {
 import { cn } from '../../lib/utils';
 import {
   buildInterfaceTryCommand,
+  generateInterfaceSnippet,
   generateSampleCodeForLanguage,
-  generateTestAppHtml,
+  generateTestAppServerJs,
+  inferDefaultServicePort,
+  inferHasWebUi,
+  inferInterfaceProtocol,
   sanitizeK8sSlug,
   TestInterfaceSpec
 } from '../../lib/test-app-generator';
@@ -581,7 +585,7 @@ export const DefineKubeInfraView = ({
           image: comp.image,
           version: comp.version,
           replicas: comp.replicas,
-          port: comp.port,
+          port: inferDefaultServicePort(layer.id, comp.name, comp.port),
           tags: getComponentDefaultTags(layer, comp, group)
         }));
     });
@@ -610,11 +614,18 @@ export const DefineKubeInfraView = ({
           token: deployRuntime === 'online-api' || deployRuntime === 'oracle-vm' ? connectBearerToken.trim() : undefined,
           cloudProvider: infraType === 'cloud-vm' ? selectedCloudProvider : undefined,
           region: infraType === 'cloud-vm' ? cloudRegion : undefined,
+          topology,
+          nodesCount: topology === 'single-node' ? 1 : nodesCount,
           components: selectedComponents,
           deployTestApp,
           testNamespace: testNamespace.trim() || 'test',
           testInterfaces: activeTestInterfaces,
-          testAppHtml: generateTestAppHtml(activeTestInterfaces, testNamespace.trim() || 'test'),
+          testAppHtml: generateTestAppServerJs(
+            activeTestInterfaces,
+            testNamespace.trim() || 'test',
+            sampleCodePreview,
+            selectedSampleLang
+          ),
           testSampleCode: sampleCodePreview,
           testLanguage: selectedSampleLang
         })
@@ -901,6 +912,7 @@ export const DefineKubeInfraView = ({
 
   // Platform Layer Handlers
   const handleToggleLayer = (layerId: string) => {
+    if (layerId === 'ingress') return; // At least one API Gateway / Ingress is required
     setPlatformLayers(prev => prev.map(l => l.id === layerId ? { ...l, enabled: !l.enabled } : l));
   };
 
@@ -1062,10 +1074,15 @@ export const DefineKubeInfraView = ({
       return getSelectedComponentIndices(layer)
         .map(idx => layer.components[idx])
         .filter(Boolean)
+        .filter(comp =>
+          Boolean(comp.port) ||
+          ['ingress', 'monitoring', 'gitops', 'database', 'messaging'].includes(layer.id) ||
+          comp.name.toLowerCase().includes('vault')
+        )
         .map(comp => {
           const deployName = `kubesdk-${sanitizeK8sSlug(layer.id)}-${sanitizeK8sSlug(comp.name)}`.slice(0, 56);
           const serviceName = `${deployName}-svc`.slice(0, 63);
-          const port = comp.port || 8080;
+          const port = inferDefaultServicePort(layer.id, comp.name, comp.port);
           return {
             id: `${layer.id}:${comp.name}`,
             name: comp.name,
@@ -1076,6 +1093,8 @@ export const DefineKubeInfraView = ({
             serviceName,
             dnsName: `${serviceName}.${ns}.svc.cluster.local`,
             port,
+            protocol: inferInterfaceProtocol(layer.id, comp.name),
+            hasWebUi: inferHasWebUi(layer.id, comp.name),
             version: comp.version
           };
         });
@@ -3028,12 +3047,14 @@ echo "==> Ready for KubeSDK runtime connection!"
 
                             <button
                               type="button"
+                              disabled={layer.id === 'ingress'}
                               onClick={() => handleToggleLayer(layer.id)}
                               className={cn(
-                                "w-12 h-6 rounded-full transition-colors relative p-0.5 cursor-pointer shrink-0",
+                                "w-12 h-6 rounded-full transition-colors relative p-0.5 shrink-0",
+                                layer.id === 'ingress' ? "bg-indigo-600 opacity-80 cursor-not-allowed" : "cursor-pointer",
                                 layer.enabled ? "bg-indigo-600" : "bg-gray-300"
                               )}
-                              title={layer.enabled ? 'Click to disable layer' : 'Click to include layer'}
+                              title={layer.id === 'ingress' ? 'API Gateway / Ingress is required' : layer.enabled ? 'Click to disable layer' : 'Click to include layer'}
                             >
                               <div className={cn(
                                 "w-5 h-5 rounded-full bg-white transition-transform shadow-xs",
@@ -3835,7 +3856,16 @@ echo "==> Ready for KubeSDK runtime connection!"
                       </span>
                     </div>
                     <p className="text-[11px] text-emerald-800 mt-0.5">
-                      Open Test App Web UI locally: <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-emerald-200">kubectl port-forward -n {testAppLiveStatus.namespace} svc/{testAppLiveStatus.serviceName} 8088:8080</code> → <span className="font-mono">http://127.0.0.1:8088</span>
+                      API Gateway is auto-forwarded on{' '}
+                      <a
+                        href="http://127.0.0.1:8088"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono font-bold text-[#0D6EFD] underline"
+                      >
+                        http://127.0.0.1:8088
+                      </a>{' '}
+                      (fallback command: <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-emerald-200">kubectl port-forward -n {testAppLiveStatus.namespace} svc/{testAppLiveStatus.serviceName} 8088:8080</code>)
                     </p>
                   </div>
                   <button
@@ -3851,7 +3881,7 @@ echo "==> Ready for KubeSDK runtime connection!"
 
                 <div className="divide-y divide-gray-100">
                   {testAppLiveStatus.interfaces.map((iface, idx) => {
-                    const tryCmd = buildInterfaceTryCommand({
+                    const spec: TestInterfaceSpec = {
                       id: iface.name,
                       name: iface.name,
                       layerId: iface.layerName,
@@ -3860,40 +3890,63 @@ echo "==> Ready for KubeSDK runtime connection!"
                       namespace: iface.namespace,
                       serviceName: iface.serviceName,
                       dnsName: iface.dnsName,
-                      port: iface.port
-                    });
+                      port: iface.port,
+                      protocol: inferInterfaceProtocol(iface.layerName, iface.name)
+                    };
+                    const tryCmd = buildInterfaceTryCommand(spec);
+                    const snippet = generateInterfaceSnippet(selectedSampleLang, spec);
+                    const localPort = iface.port === 80 ? 8081 : iface.port;
                     return (
-                      <div key={`${iface.serviceName}-${idx}`} className="p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-[#1A1A1A]">{iface.name}</span>
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-100 text-gray-700">{iface.platformGroup}</span>
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">ns: {iface.namespace}</span>
-                            <span className={cn(
-                              "text-[10px] font-bold px-2 py-0.5 rounded-full border",
-                              iface.status === 'up'
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : "bg-red-50 text-red-700 border-red-200"
-                            )}>
-                              {iface.status === 'up' ? `UP & READY (${iface.readyEndpoints} endpoints)` : 'DOWN (0 endpoints)'}
-                            </span>
+                      <div key={`${iface.serviceName}-${idx}`} className="p-3.5 flex flex-col gap-2.5 text-xs">
+                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-bold text-[#1A1A1A]">{iface.name}</span>
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-100 text-gray-700">{iface.platformGroup}</span>
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">ns: {iface.namespace}</span>
+                              <span className={cn(
+                                "text-[10px] font-bold px-2 py-0.5 rounded-full border",
+                                iface.status === 'up'
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : "bg-red-50 text-red-700 border-red-200"
+                              )}>
+                                {iface.status === 'up' ? `UP & READY (${iface.readyEndpoints} endpoints)` : 'DOWN (0 endpoints)'}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-mono text-[#6C757D] break-all">
+                              In-Cluster DNS: {iface.dnsName}:{iface.port} &bull;{' '}
+                              <a
+                                href={`http://127.0.0.1:${localPort}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[#0D6EFD] hover:underline font-semibold"
+                              >
+                                http://127.0.0.1:{localPort} (after port-forward)
+                              </a>
+                            </div>
                           </div>
-                          <div className="text-[11px] font-mono text-[#6C757D] break-all">
-                            In-Cluster DNS: {iface.dnsName}:{iface.port}
+
+                          <div className="flex items-center gap-2 bg-slate-950 text-emerald-300 px-3 py-2 rounded-xl font-mono text-[10px] shrink-0 max-w-full overflow-x-auto">
+                            <pre className="whitespace-pre">{tryCmd}</pre>
+                            <button
+                              type="button"
+                              onClick={() => navigator.clipboard.writeText(tryCmd)}
+                              className="p-1 text-slate-400 hover:text-white shrink-0"
+                              title="Copy port-forward & try command"
+                            >
+                              <Copy size={12} />
+                            </button>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 bg-slate-950 text-emerald-300 px-3 py-2 rounded-xl font-mono text-[10px] shrink-0 max-w-full overflow-x-auto">
-                          <pre className="whitespace-pre">{tryCmd}</pre>
-                          <button
-                            type="button"
-                            onClick={() => navigator.clipboard.writeText(tryCmd)}
-                            className="p-1 text-slate-400 hover:text-white shrink-0"
-                            title="Copy test command"
-                          >
-                            <Copy size={12} />
-                          </button>
-                        </div>
+                        <details className="text-[11px] bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
+                          <summary className="cursor-pointer font-bold text-indigo-700">
+                            View {selectedSampleLang} Interface Code &amp; Try-Out Snippet
+                          </summary>
+                          <pre className="mt-2 p-2.5 bg-slate-950 text-emerald-300 rounded-lg font-mono text-[10px] overflow-x-auto">
+                            {snippet}
+                          </pre>
+                        </details>
                       </div>
                     );
                   })}

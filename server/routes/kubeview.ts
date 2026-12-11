@@ -32,10 +32,14 @@ import {
   DeployRuntime,
   destroyCluster,
   detectDeployRuntimes,
+  execKubectlCommand,
   generateClusterBackup,
   getDeploymentStatus,
+  getGatewayRegisteredServices,
+  registerServicesToApiGateway,
   startClusterDeployment,
   TestAppInterfaceInput,
+  unregisterServicesFromApiGateway,
   verifyTestAppInterfaces,
 } from '../services/clusterDeployer';
 
@@ -64,6 +68,8 @@ router.post('/kubeview/deploy/start', (req, res) => {
     token?: string;
     cloudProvider?: string;
     region?: string;
+    topology?: string;
+    nodesCount?: number;
     components?: Array<{
       layerId: string;
       layerName: string;
@@ -95,6 +101,8 @@ router.post('/kubeview/deploy/start', (req, res) => {
     token: body.token,
     cloudProvider: body.cloudProvider,
     region: body.region,
+    topology: body.topology,
+    nodesCount: body.nodesCount,
     components: body.components || [],
     deployTestApp: body.deployTestApp,
     testNamespace: body.testNamespace,
@@ -120,6 +128,60 @@ router.post('/kubeview/deploy/test-app/verify', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to verify Test App interfaces' });
   }
+});
+
+router.get('/kubeview/clusters/:id/gateway', async (req, res) => {
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+  try {
+    const data = await getGatewayRegisteredServices(cluster);
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to fetch gateway services' });
+  }
+});
+
+router.post('/kubeview/clusters/:id/gateway/register', async (req, res) => {
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+  const { services } = req.body as {
+    services?: Array<{ name: string; namespace: string; port?: number; creationTimestamp?: string }>;
+  };
+  if (!Array.isArray(services) || services.length === 0) {
+    return res.status(400).json({ error: 'Select at least one service to register to API Gateway' });
+  }
+  try {
+    const result = await registerServicesToApiGateway(cluster, services);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to register services to API Gateway' });
+  }
+});
+
+router.post('/kubeview/clusters/:id/gateway/unregister', async (req, res) => {
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+  const { serviceNames } = req.body as { serviceNames?: string[] };
+  if (!Array.isArray(serviceNames) || serviceNames.length === 0) {
+    return res.status(400).json({ error: 'Select at least one service to unregister' });
+  }
+  try {
+    const result = await unregisterServicesFromApiGateway(cluster, serviceNames);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to unregister services' });
+  }
+});
+
+router.post('/kubeview/clusters/:id/kubectl', async (req, res) => {
+  const cluster = defaultClusterRegistry.list().find((c) => c.id === req.params.id);
+  if (!cluster) return res.status(404).json({ error: 'Cluster context not found' });
+  const { command } = req.body as { command?: string };
+  if (!command || !command.trim()) {
+    return res.status(400).json({ error: 'command is required' });
+  }
+  const result = await execKubectlCommand(cluster, command);
+  res.json(result);
 });
 
 router.get('/kubeview/deploy/status/:id', (req, res) => {
